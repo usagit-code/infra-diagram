@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+poc/node_modules/
+dist/
+.DS_Store
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
