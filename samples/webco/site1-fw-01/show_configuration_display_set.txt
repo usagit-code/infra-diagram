@@ -1,0 +1,23 @@
+set version 23.4R2-S3
+set system host-name site1-fw-01
+set system root-authentication encrypted-password "$6$S3cr3t-DO-NOT-LEAK"
+set interfaces xe-0/0/0 description "to site1-edge-01 xe-0/0/0"
+set interfaces xe-0/0/0 unit 0 family inet address 10.254.0.1/31
+set interfaces xe-0/0/1 description "to site1-edge-02 xe-0/0/0"
+set interfaces xe-0/0/1 unit 0 family inet address 10.254.0.5/31
+set interfaces xe-0/0/2 description "HA to site1-fw-02"
+set interfaces xe-0/0/2 unit 0 family inet address 10.254.254.0/31
+set interfaces xe-0/0/3 description "to site1-core-01 Eth1/51"
+set interfaces xe-0/0/3 unit 0 family inet address 10.254.0.8/31
+set interfaces xe-0/0/4 description "to site1-core-02 Eth1/51"
+set interfaces xe-0/0/4 unit 0 family inet address 10.254.0.10/31
+set security zones security-zone untrust interfaces xe-0/0/0.0
+set security zones security-zone untrust interfaces xe-0/0/1.0
+set security zones security-zone trust interfaces xe-0/0/3.0
+set security zones security-zone trust interfaces xe-0/0/4.0
+set security nat static rule-set FROM-INTERNET from zone untrust
+set security nat static rule-set FROM-INTERNET rule www match destination-address 192.0.2.10/32
+set security nat static rule-set FROM-INTERNET rule www then static-nat prefix 10.1.10.100/32
+set security nat static rule-set FROM-INTERNET rule api match destination-address 192.0.2.11/32
+set security nat static rule-set FROM-INTERNET rule api then static-nat prefix 10.1.10.101/32
+set security policies from-zone untrust to-zone trust policy allow-web match application junos-https
