@@ -1,0 +1,22 @@
+# webco 東京 DC の台帳（netdiagram の上書き）。機種名は資産台帳から
+site: site1
+domain: example.net
+devices:
+  site1-edge-01: {model: MX204}
+  site1-edge-02: {model: MX204}
+  site1-fw-01: {model: SRX4200}
+  site1-fw-02: {model: SRX4200}
+  site1-core-01: {model: N9K-C93180YC-FX}
+  site1-core-02: {model: N9K-C93180YC-FX}
+  site1-lb-01: {model: BIG-IP i5800}
+  site1-lb-02: {model: BIG-IP i5800}
+  site1-tor-01: {model: C9300-48T}
+  site1-tor-02: {model: C9300-48T}
+externals:
+  64500: ISP-A
+  64501: ISP-B
+networks:
+  10.1.10.0/24: {zone: service}
+  10.2.0.0/24: {zone: service}
+  10.2.1.0/24: {zone: service}
+  10.3.0.0/24: {zone: data}
