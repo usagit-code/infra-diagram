@@ -1,0 +1,20 @@
+set version 23.4R2-S3
+set system host-name site1-edge-02
+set system root-authentication encrypted-password "$6$S3cr3t-DO-NOT-LEAK"
+set snmp community S3cr3t-DO-NOT-LEAK authorization read-only
+set interfaces xe-0/0/0 description "to site1-fw-01 xe-0/0/1"
+set interfaces xe-0/0/0 unit 0 family inet address 10.254.0.4/31
+set interfaces xe-0/0/1 description "to site1-fw-02 xe-0/0/1"
+set interfaces xe-0/0/1 unit 0 family inet address 10.254.0.6/31
+set interfaces xe-0/0/2 description "to site1-edge-01 xe-0/0/2 (iBGP)"
+set interfaces xe-0/0/2 unit 0 family inet address 10.254.255.1/31
+set interfaces xe-0/1/0 description "ISP-B transit"
+set interfaces xe-0/1/0 unit 0 family inet address 198.51.100.2/30
+set interfaces lo0 unit 0 family inet address 10.255.0.2/32
+set routing-options autonomous-system 65010
+set protocols bgp group ISP-B type external
+set protocols bgp group ISP-B peer-as 64501
+set protocols bgp group ISP-B neighbor 198.51.100.1
+set protocols bgp group ISP-B authentication-key "S3cr3t-DO-NOT-LEAK"
+set protocols bgp group IBGP type internal
+set protocols bgp group IBGP neighbor 10.254.255.0
