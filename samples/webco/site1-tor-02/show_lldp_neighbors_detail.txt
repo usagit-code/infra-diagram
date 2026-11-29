@@ -1,0 +1,295 @@
+------------------------------------------------
+Local Intf: Gi1/0/1
+Chassis id: 0050.5601.cc01
+Port id: eth1
+Port Description: eth1
+System Name: web-01
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.0.21
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/10
+Chassis id: 0050.5601.d201
+Port id: eth1
+Port Description: eth1
+System Name: app-04
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.1.24
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/11
+Chassis id: 0050.5601.5401
+Port id: eth1
+Port Description: eth1
+System Name: db-01
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.3.0.21
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/12
+Chassis id: 0050.5601.5501
+Port id: eth1
+Port Description: eth1
+System Name: db-02
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.3.0.22
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/2
+Chassis id: 0050.5601.cd01
+Port id: eth1
+Port Description: eth1
+System Name: web-02
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.0.22
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/3
+Chassis id: 0050.5601.ce01
+Port id: eth1
+Port Description: eth1
+System Name: web-03
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.0.23
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/4
+Chassis id: 0050.5601.cf01
+Port id: eth1
+Port Description: eth1
+System Name: web-04
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.0.24
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/5
+Chassis id: 0050.5601.d001
+Port id: eth1
+Port Description: eth1
+System Name: web-05
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.0.25
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/6
+Chassis id: 0050.5601.d101
+Port id: eth1
+Port Description: eth1
+System Name: web-06
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.0.26
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/7
+Chassis id: 0050.5601.cf01
+Port id: eth1
+Port Description: eth1
+System Name: app-01
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.1.21
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/8
+Chassis id: 0050.5601.d001
+Port id: eth1
+Port Description: eth1
+System Name: app-02
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.1.22
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Gi1/0/9
+Chassis id: 0050.5601.d101
+Port id: eth1
+Port Description: eth1
+System Name: app-03
+
+System Description: 
+Ubuntu 24.04 LTS Linux 6.8.0
+
+Time remaining: 101 seconds
+System Capabilities: S
+Enabled Capabilities: S
+Management Addresses:
+    IP: 10.2.1.23
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Te1/1/1
+Chassis id: 0050.5604.4a01
+Port id: Eth1/2
+Port Description: Eth1/2
+System Name: site1-core-01.example.net
+
+System Description: 
+Cisco Nexus Operating System (NX-OS) Software
+
+Time remaining: 101 seconds
+System Capabilities: B,R,S
+Enabled Capabilities: B,R
+Management Addresses:
+    IP: 10.90.0.1
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+------------------------------------------------
+Local Intf: Te1/1/2
+Chassis id: 0050.5604.4b01
+Port id: Eth1/2
+Port Description: Eth1/2
+System Name: site1-core-02.example.net
+
+System Description: 
+Cisco Nexus Operating System (NX-OS) Software
+
+Time remaining: 101 seconds
+System Capabilities: B,R,S
+Enabled Capabilities: B,R
+Management Addresses:
+    IP: 10.90.0.1
+Auto Negotiation - supported, enabled
+Physical media capabilities:
+    1000baseT(FD)
+Media Attachment Unit type: 30
+Vlan ID: - not advertised
+
+Total entries displayed: 14
