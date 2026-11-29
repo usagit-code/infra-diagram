@@ -1,0 +1,5 @@
+# 生成物と、書き出したアイコン（make_icons.py が作る）
+*.html
+aws/icons.js
+node_modules/
+explorer-rf/vendor/

@@ -1,0 +1,975 @@
+<title>netdiagram PoC</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 画面: 上に道具の帯、中央に図（SVG）、右に詳細。狭い画面では詳細を図の下へ */
+:root {
+  --bg: #eef1f2; --panel: #ffffff; --fg: #15212b; --muted: #5a6b78; --line: #cfd8de;
+  --accent: #c2410c; --accent-soft: #fde7da;
+  --canvas: #f6f8f8; --band-a: #edf1f3; --band-b: #f6f8f8; --band-label: #6a7c89;
+  --l3: #26384a; --l3-text: #ffffff; --l2: #c9d4dc; --l2-text: #13202b; --node-stroke: #13202b;
+  --group: #ffffff; --group-stroke: #5d6f7d; --link: #1f2d38; --port: #ffffff; --port-stroke: #26384a; --port-text: #13202b;
+  --bar: #4f6475; --bar-text: #ffffff; --warn: #a15c07; --info: #2f5f8f; --added: #7c3aed;
+  --sans: "IBM Plex Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1317; --panel: #141c22; --fg: #e3eaef; --muted: #93a5b2; --line: #26323b;
+  --accent: #ff8a4c; --accent-soft: #3a2216;
+  --canvas: #10171c; --band-a: #141d23; --band-b: #10171c; --band-label: #7f93a1;
+  --l3: #41607b; --l3-text: #ffffff; --l2: #2b3843; --l2-text: #e3eaef; --node-stroke: #9fb3c2;
+  --group: #18222a; --group-stroke: #8aa0b0; --link: #c5d3dc; --port: #10171c; --port-stroke: #9fb3c2; --port-text: #e3eaef;
+  --bar: #5c7486; --bar-text: #ffffff; --warn: #f0a24a; --info: #7fb2e5; --added: #b794f6; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1317; --panel: #141c22; --fg: #e3eaef; --muted: #93a5b2; --line: #26323b;
+  --accent: #ff8a4c; --accent-soft: #3a2216;
+  --canvas: #10171c; --band-a: #141d23; --band-b: #10171c; --band-label: #7f93a1;
+  --l3: #41607b; --l3-text: #ffffff; --l2: #2b3843; --l2-text: #e3eaef; --node-stroke: #9fb3c2;
+  --group: #18222a; --group-stroke: #8aa0b0; --link: #c5d3dc; --port: #10171c; --port-stroke: #9fb3c2; --port-text: #e3eaef;
+  --bar: #5c7486; --bar-text: #ffffff; --warn: #f0a24a; --info: #7fb2e5; --added: #b794f6; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 13px; }
+.app { display: grid; grid-template-rows: auto auto 1fr; height: 100%; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px; gap: 8px; box-sizing: border-box; }
+header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+header h1 { font-size: 16px; margin: 0; letter-spacing: .02em; }
+header .sample { color: var(--muted); font-size: 12px; }
+header .sample b { color: var(--accent); font-weight: 500; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: none; color: var(--fg); font: inherit; padding: 6px 10px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--panel); }
+.btn { border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.btn:hover, .seg button:hover { outline: 1px solid var(--muted); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+input[type="search"], .panel input, .panel select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+input[type="search"] { width: 180px; }
+.count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 8px; min-height: 0; }
+.stage { position: relative; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-height: 420px; touch-action: none; }
+.stage svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+.stage svg.panning { cursor: grabbing; }
+.stage.linking svg { cursor: crosshair; }
+.zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; }
+.zoom .btn { padding: 4px 9px; }
+.hint { position: absolute; left: 10px; bottom: 10px; font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; max-width: calc(100% - 140px); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.panel h2 { font-size: 14px; margin: 0; }
+.panel h3 { font-size: 11px; margin: 0 0 6px; color: var(--muted); letter-spacing: .08em; font-weight: 500; }
+.kv { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 4px 8px; font-size: 12px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.mono { font-family: var(--mono); font-size: 11.5px; }
+table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+th, td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid currentColor; }
+.tag.warn { color: var(--warn); } .tag.info { color: var(--info); } .tag.added { color: var(--added); }
+.infer { color: var(--muted); font-size: 11.5px; }
+.find { border: 1px solid var(--line); border-radius: 6px; padding: 8px; cursor: pointer; display: grid; gap: 4px; background: none; color: inherit; font: inherit; text-align: left; }
+.find:hover { border-color: var(--muted); }
+.legend { display: grid; gap: 6px; font-size: 12px; }
+.legend .row { display: flex; align-items: center; gap: 8px; }
+.legend svg { flex: none; }
+.fieldrow { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; align-items: center; font-size: 12px; }
+.fieldrow input, .fieldrow select { width: 100%; box-sizing: border-box; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); width: min(720px, calc(100vw - 32px)); }
+dialog textarea { width: 100%; height: 260px; font-family: var(--mono); font-size: 11px; box-sizing: border-box; background: var(--canvas); color: var(--fg); border: 1px solid var(--line); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+/* 図の部品 */
+.band-a { fill: var(--band-a); } .band-b { fill: var(--band-b); }
+.band-label { fill: var(--band-label); font-size: 12px; letter-spacing: .06em; }
+.n-l3 { fill: var(--l3); stroke: var(--node-stroke); } .n-l2 { fill: var(--l2); stroke: var(--node-stroke); }
+.n-grp { fill: var(--group); stroke: var(--group-stroke); }
+.r-edge { fill: #0e7490; stroke: #0e7490; } .r-firewall { fill: #b4492f; stroke: #b4492f; } .r-core { fill: #3f4f9e; stroke: #3f4f9e; }
+.r-lb { fill: #a16207; stroke: #a16207; } .r-access { fill: #52606d; stroke: #52606d; } .n-ext { fill: var(--group); stroke: var(--group-stroke); }
+.t-l3 { fill: var(--l3-text); } .t-l2, .t-grp, .t-ext, .t-below { fill: var(--fg); }
+.t-sub { font-size: 10.5px; opacity: .85; }
+.node { cursor: pointer; }
+.node .hit { fill: transparent; }
+.port rect { fill: var(--port); stroke: var(--port-stroke); stroke-width: 1; }
+.port text { fill: var(--port-text); font-family: var(--mono); font-size: 9.5px; }
+.link { stroke: var(--link); fill: none; }
+.halo { stroke: var(--canvas); fill: none; }
+.link.dashed { stroke-dasharray: 6 4; }
+.link.added { stroke: var(--added); stroke-dasharray: 6 4; }
+.elabel rect { fill: var(--canvas); } .elabel rect.pill { fill: var(--link); } .elabel text.pill-t { fill: var(--canvas); } .elabel text { fill: var(--fg); font-family: var(--mono); font-size: 10px; }
+.lag { fill: none; stroke: var(--link); stroke-width: 1.2; }
+.lag-text { fill: var(--canvas); font-family: var(--mono); font-size: 9px; }
+.lag-tag { fill: var(--link); }
+.netbar rect { fill: var(--bar); } .netbar text { fill: var(--bar-text); font-family: var(--mono); font-size: 11px; }
+.note { fill: var(--muted); font-size: 12px; }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dim { opacity: .18; }
+.sel > .shape, .sel .shape { stroke: var(--accent) !important; stroke-width: 3 !important; }
+.hl.link { stroke: var(--accent); }
+.match .shape { stroke: var(--accent) !important; stroke-width: 3 !important; stroke-dasharray: 4 2; }
+.added-node .shape { stroke: var(--added) !important; stroke-dasharray: 5 3; stroke-width: 2 !important; }
+.unconfirmed .shape { stroke-dasharray: 5 3; }
+@media (max-width: 860px) {
+  .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(420px, 62vh) auto; }
+  .app { height: auto; }
+  input[type="search"] { width: 140px; }
+}
+@media (prefers-reduced-motion: no-preference) { .node, .link { transition: opacity .15s; } }
+</style>
+
+<div class="app">
+  <header>
+    <h1>netdiagram PoC</h1>
+    <span class="sample"><b>見本データ</b> · webco 東京 DC（架空の Web サービス企業）· 解析は未実装で、データは手で置いた</span>
+  </header>
+  <div class="bar" role="toolbar" aria-label="図の操作">
+    <div class="seg" id="views" aria-label="図の種類">
+      <button data-view="physical" aria-pressed="true">物理構成図</button>
+      <button data-view="logical" aria-pressed="false">論理構成図</button>
+      <button data-view="service" aria-pressed="false">サービス経路</button>
+      <button data-view="findings" aria-pressed="false">検査 <span id="fcount"></span></button>
+    </div>
+    <div class="seg" id="icons" aria-label="機器の見た目">
+      <button data-icon="generic" aria-pressed="true">汎用図形</button>
+      <button data-icon="symbol" aria-pressed="false">ネットワーク記号</button>
+    </div>
+    <div class="seg" id="modes" aria-label="操作">
+      <button data-mode="select" aria-pressed="true">選択・移動</button>
+    </div>
+    <input type="search" id="q" placeholder="ホスト名・IP・VLAN" aria-label="検索">
+    <span class="count" id="qcount"></span>
+    <button class="btn" id="reset">自動配置に戻す</button>
+    <button class="btn primary" id="export">draw.io へ書き出す</button>
+  </div>
+  <div class="main">
+    <div class="stage" id="stage">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ネットワーク構成図"></svg>
+      <div class="hint" id="hint"></div>
+      <div class="zoom"><button class="btn" id="zin" aria-label="拡大">＋</button><button class="btn" id="zout" aria-label="縮小">－</button><button class="btn" id="zfit">全体</button></div>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</div>
+<dialog id="dlg">
+  <h2 style="font-size:15px;margin:0 0 8px">draw.io へ書き出す</h2>
+  <p style="margin:0 0 8px;color:var(--muted);font-size:12px">今の位置と見た目のまま、3 ページ（物理・論理・サービス）の .drawio を作る。この表示先はファイルの保存を止めるので、XML をコピーして使う。draw.io で「ファイル → 新規」の後「その他 → 図を編集」に貼るのは 1 ページ分（下の「このページだけ」）。手元で開いた PoC ではファイルとして保存できる。</p>
+  <div class="actions" style="margin-bottom:8px">
+    <button class="btn primary" id="copyAll">3 ページ分をコピー（mxfile）</button>
+    <button class="btn" id="copyPage">このページだけコピー（mxGraphModel）</button>
+    <button class="btn" id="save">ファイルに保存</button>
+    <span class="count" id="copied"></span>
+  </div>
+  <textarea id="xml" readonly aria-label="draw.io の XML"></textarea>
+  <div class="actions" style="margin-top:8px;justify-content:flex-end"><button class="btn" id="close">閉じる</button></div>
+</dialog>
+
+<script id="core">
+/* ---- 図の計算と draw.io の書き出し（DOM に触れない。node でも動く） ---- */
+(function (root) {
+"use strict";
+const ROLES = {
+  isp:      { label: "ISP・インターネット", layer: "ext" },
+  edge:     { label: "エッジルーター", short: "エッジ", color: "#0e7490", layer: 3, shape: "ellipse", sym: "router" },
+  firewall: { label: "ファイアウォール", short: "FW", color: "#b4492f", layer: 3, shape: "hexagon", sym: "firewall" },
+  core:     { label: "コアスイッチ（L3）", short: "コア", color: "#3f4f9e", layer: 3, shape: "rect", sym: "l3switch" },
+  lb:       { label: "ロードバランサー", short: "LB", color: "#a16207", layer: 3, shape: "rhombus", sym: "lb" },
+  access:   { label: "アクセススイッチ（L2）", short: "アクセス", color: "#52606d", layer: 2, shape: "rect", sym: "l2switch" },
+  server:   { label: "サーバー群", layer: "grp", sym: "server" },
+};
+const SPEED = { 1000: 1.5, 10000: 2.6, 25000: 3.2, 40000: 3.8, 100000: 5 };
+const SPEED_LABEL = { 1000: "1G", 10000: "10G", 25000: "25G", 40000: "40G", 100000: "100G" };
+/* 線の出どころは show の出力だけ。推定（BGP の隣接から物理の線を作る）と台帳・画面の手入力の線は描かない */
+const SRC = { lldp2: "LLDP（両側）", lldp1: "LLDP（片側だけ）" };
+
+function dev(id, role, vendor, model, os, reason, ifs) { return { id, role, vendor, model, os, reason, ifs, kind: "device" }; }
+const DEVICES = [
+  dev("site1-edge-01", "edge", "Juniper", "MX204", "Junos 23.4R2-S3", "外部 AS 64500 と eBGP の隣接がある", { "xe-0/0/0": "10.254.0.0/31", "xe-0/0/1": "10.254.0.2/31", "xe-0/0/2": "10.254.255.0/31", "xe-0/1/0": "203.0.113.2/30" }),
+  dev("site1-edge-02", "edge", "Juniper", "MX204", "Junos 23.4R2-S3", "外部 AS 64501 と eBGP の隣接がある", { "xe-0/0/0": "10.254.0.4/31", "xe-0/0/1": "10.254.0.6/31", "xe-0/0/2": "10.254.255.1/31", "xe-0/1/0": "198.51.100.2/30" }),
+  dev("site1-fw-01", "firewall", "Juniper", "SRX4200", "Junos 23.4R2-S3", "設定に security zones がある", { "xe-0/0/0": "10.254.0.1/31", "xe-0/0/1": "10.254.0.5/31", "xe-0/0/2": "10.254.254.0/31", "xe-0/0/3": "10.254.0.8/31", "xe-0/0/4": "10.254.0.10/31" }),
+  dev("site1-fw-02", "firewall", "Juniper", "SRX4200", "Junos 23.4R2-S3", "設定に security zones がある", { "xe-0/0/0": "10.254.0.3/31", "xe-0/0/1": "10.254.0.7/31", "xe-0/0/2": "10.254.254.1/31", "xe-0/0/3": "10.254.0.12/31", "xe-0/0/4": "10.254.0.14/31" }),
+  dev("site1-core-01", "core", "Cisco", "N9K-C93180YC-FX", "NX-OS 10.3(4a)", "SVI（interface Vlan）を 4 つ持つ", { "Eth1/51": "10.254.0.9/31", "Eth1/52": "10.254.0.13/31", "Vlan110": "10.1.10.2/24", "Vlan200": "10.2.0.2/24", "Vlan210": "10.2.1.2/24", "Vlan300": "10.3.0.2/24" }),
+  dev("site1-core-02", "core", "Cisco", "N9K-C93180YC-FX", "NX-OS 10.3(4a)", "SVI（interface Vlan）を 4 つ持つ", { "Eth1/51": "10.254.0.11/31", "Eth1/52": "10.254.0.15/31", "Vlan110": "10.1.10.3/24", "Vlan200": "10.2.0.3/24", "Vlan210": "10.2.1.3/24", "Vlan300": "10.3.0.3/24" }),
+  dev("site1-lb-01", "lb", "F5", "BIG-IP i5800", "TMOS 17.1.1.3", "機種が BIG-IP", { "external": "10.1.10.11/24（浮動 .10）", "internal": "10.2.0.11/24（浮動 .10）", "app": "10.2.1.11/24（浮動 .10）", "ha": "192.168.255.1/30" }),
+  dev("site1-lb-02", "lb", "F5", "BIG-IP i5800", "TMOS 17.1.1.3", "機種が BIG-IP", { "external": "10.1.10.12/24（浮動 .10）", "internal": "10.2.0.12/24（浮動 .10）", "app": "10.2.1.12/24（浮動 .10）", "ha": "192.168.255.2/30" }),
+  dev("site1-tor-01", "access", "Cisco", "C9300-48T", "IOS-XE 17.9", "LLDP の隣接の過半がサーバー", {}),
+  dev("site1-tor-02", "access", "Cisco", "C9300-48T", "IOS-XE 17.9", "LLDP の隣接の過半がサーバー", {}),
+];
+const OTHERS = [
+  { id: "isp-a", role: "isp", kind: "external", label: "ISP-A", sub: "AS64500" },
+  { id: "isp-b", role: "isp", kind: "external", label: "ISP-B", sub: "AS64501" },
+  { id: "grp-web", role: "server", kind: "group", label: "web-01〜06", sub: "6 台 · 10.2.0.21-26", members: "web-01 … web-06" },
+  { id: "grp-app", role: "server", kind: "group", label: "app-01〜04", sub: "4 台 · 10.2.1.21-24", members: "app-01 … app-04" },
+  { id: "grp-db", role: "server", kind: "group", label: "db-01〜02", sub: "2 台 · 10.3.0.21-22", members: "db-01, db-02" },
+];
+function L(a, pa, b, pb, speed, src, o) { return Object.assign({ a, pa, b, pb, speed, src }, o || {}); }
+const LINKS = [
+  L("site1-edge-01", "xe-0/0/0", "site1-fw-01", "xe-0/0/0", 10000, "lldp2"),
+  L("site1-edge-01", "xe-0/0/1", "site1-fw-02", "xe-0/0/0", 10000, "lldp2"),
+  L("site1-edge-02", "xe-0/0/0", "site1-fw-01", "xe-0/0/1", 10000, "lldp2"),
+  L("site1-edge-02", "xe-0/0/1", "site1-fw-02", "xe-0/0/1", 10000, "lldp2"),
+  L("site1-edge-01", "xe-0/0/2", "site1-edge-02", "xe-0/0/2", 10000, "lldp2", { note: "iBGP" }),
+  L("site1-fw-01", "xe-0/0/2", "site1-fw-02", "xe-0/0/2", 10000, "lldp2", { note: "HA" }),
+  L("site1-fw-01", "xe-0/0/3", "site1-core-01", "Eth1/51", 10000, "lldp2"),
+  L("site1-fw-01", "xe-0/0/4", "site1-core-02", "Eth1/51", 10000, "lldp2"),
+  L("site1-fw-02", "xe-0/0/3", "site1-core-01", "Eth1/52", 10000, "lldp2"),
+  L("site1-fw-02", "xe-0/0/4", "site1-core-02", "Eth1/52", 10000, "lldp2"),
+  L("site1-core-01", "Eth1/49", "site1-core-02", "Eth1/49", 100000, "lldp2", { lagA: "Po1", lagB: "Po1", note: "vPC peer-link" }),
+  L("site1-core-01", "Eth1/50", "site1-core-02", "Eth1/50", 100000, "lldp2", { lagA: "Po1", lagB: "Po1", note: "vPC peer-link" }),
+  L("site1-core-01", "Eth1/11", "site1-lb-01", "1.1", 10000, "lldp1", { lagA: "Po111", lagB: "to_core" }),
+  L("site1-core-02", "Eth1/11", "site1-lb-01", "1.2", 10000, "lldp1", { lagA: "Po111", lagB: "to_core" }),
+  L("site1-core-01", "Eth1/12", "site1-lb-02", "1.1", 10000, "lldp1", { lagA: "Po112", lagB: "to_core" }),
+  L("site1-core-02", "Eth1/12", "site1-lb-02", "1.2", 10000, "lldp1", { lagA: "Po112", lagB: "to_core" }),
+  L("site1-core-01", "Eth1/1", "site1-tor-01", "Te1/1/1", 10000, "lldp2", { lagA: "Po10", lagB: "Po10" }),
+  L("site1-core-02", "Eth1/1", "site1-tor-01", "Te1/1/2", 10000, "lldp2", { lagA: "Po10", lagB: "Po10" }),
+  L("site1-core-01", "Eth1/2", "site1-tor-02", "Te1/1/1", 10000, "lldp2", { lagA: "Po20", lagB: "Po20" }),
+  L("site1-core-02", "Eth1/2", "site1-tor-02", "Te1/1/2", 10000, "lldp2", { lagA: "Po20", lagB: "Po20" }),
+  L("site1-tor-01", "Gi1/0/1-6", "grp-web", "", 1000, "lldp1"),
+  L("site1-tor-01", "Gi1/0/7-10", "grp-app", "", 1000, "lldp1"),
+  L("site1-tor-01", "Gi1/0/11-12", "grp-db", "", 1000, "lldp1"),
+  L("site1-tor-02", "Gi1/0/1-6", "grp-web", "", 1000, "lldp1"),
+  L("site1-tor-02", "Gi1/0/7-10", "grp-app", "", 1000, "lldp1"),
+  L("site1-tor-02", "Gi1/0/11-12", "grp-db", "", 1000, "lldp1"),
+];
+/* 論理: 2 台だけの /30・/31 は直線、それ以外のセグメントは横棒 */
+const P2P = [
+  ["site1-edge-01", "isp-a", "203.0.113.0/30"], ["site1-edge-02", "isp-b", "198.51.100.0/30"],
+  ["site1-edge-01", "site1-fw-01", "10.254.0.0/31"], ["site1-edge-01", "site1-fw-02", "10.254.0.2/31"],
+  ["site1-edge-02", "site1-fw-01", "10.254.0.4/31"], ["site1-edge-02", "site1-fw-02", "10.254.0.6/31"],
+  ["site1-edge-01", "site1-edge-02", "10.254.255.0/31"], ["site1-fw-01", "site1-fw-02", "10.254.254.0/31"],
+  ["site1-fw-01", "site1-core-01", "10.254.0.8/31"], ["site1-fw-01", "site1-core-02", "10.254.0.10/31"],
+  ["site1-fw-02", "site1-core-01", "10.254.0.12/31"], ["site1-fw-02", "site1-core-02", "10.254.0.14/31"],
+];
+const NETS = [
+  { id: "net-110", zone: "public", label: "VLAN110 lb-external 10.1.10.0/24", y: 600, att: [["site1-lb-01", ".11 / .10"], ["site1-core-01", ".2"], ["site1-core-02", ".3"], ["site1-lb-02", ".12"]] },
+  { id: "net-200", zone: "service", label: "VLAN200 web 10.2.0.0/24", y: 652, att: [["site1-lb-01", ".11 / .10"], ["site1-core-01", ".2"], ["site1-core-02", ".3"], ["site1-lb-02", ".12"], ["grp-web", ".21-26"]] },
+  { id: "net-210", zone: "service", label: "VLAN210 app 10.2.1.0/24", y: 704, att: [["site1-lb-01", ".11 / .10"], ["site1-core-01", ".2"], ["site1-core-02", ".3"], ["site1-lb-02", ".12"], ["grp-app", ".21-24"]] },
+  { id: "net-300", zone: "data", label: "VLAN300 db 10.3.0.0/24", y: 756, att: [["site1-core-01", ".2"], ["site1-core-02", ".3"], ["grp-db", ".21-22"]] },
+];
+const ZONE = { public: { label: "公開（VIP）", color: "#9a3412" }, service: { label: "サービス", color: "#3f5f7a" }, data: { label: "データ", color: "#2f6b4f" } };
+const SVC_NODES = [
+  { id: "s-inet", kind: "external", role: "isp", label: "zone untrust", sub: "NAT の一致条件（設定）" },
+  { id: "s-nat-www", kind: "svc", svc: "nat", label: "192.0.2.10 → 10.1.10.100", sub: "静的 NAT · site1-fw-01/02" },
+  { id: "s-nat-api", kind: "svc", svc: "nat", label: "192.0.2.11 → 10.1.10.101", sub: "静的 NAT · site1-fw-01/02" },
+  { id: "s-vs-www", kind: "svc", svc: "vip", label: "vs_www_https", sub: "10.1.10.100:443 · site1-lb-01/02" },
+  { id: "s-vs-api", kind: "svc", svc: "vip", label: "vs_api_https", sub: "10.1.10.101:443 · site1-lb-01/02" },
+  { id: "s-vs-int", kind: "svc", svc: "vip", label: "vs_app_internal", sub: "10.2.0.200:8080 · 内部向け" },
+  { id: "s-pool-web", kind: "svc", svc: "pool", label: "web_pool", sub: "round-robin · monitor http" },
+  { id: "s-pool-api", kind: "svc", svc: "pool", label: "api_pool", sub: "least-connections · monitor tcp" },
+  { id: "s-mem-web", kind: "group", role: "server", label: "web-01〜06", sub: "10.2.0.21-26:80" },
+  { id: "s-mem-app", kind: "group", role: "server", label: "app-01〜04", sub: "10.2.1.21-24:8080" },
+];
+const SVC_EDGES = [["s-inet", "s-nat-www"], ["s-inet", "s-nat-api"], ["s-nat-www", "s-vs-www"], ["s-nat-api", "s-vs-api"],
+  ["s-vs-www", "s-pool-web"], ["s-vs-api", "s-pool-api"], ["s-vs-int", "s-pool-api"], ["s-pool-web", "s-mem-web"], ["s-pool-api", "s-mem-app"]];
+const FINDINGS = [
+  { sev: "warn", code: "F-ONESIDED", subject: "site1-lb-01", msg: "site1-lb-01・site1-lb-02 の LLDP を取得していない。コア側の LLDP だけで 4 本の線を引いた" },
+  { sev: "info", code: "F-NO-LINK", subject: "site1-lb-01", msg: "LB の 1.3（VLAN ha）の物理の線は show の出力に無いので描かない。HA の組は設定の VLAN ha と Self IP で論理図に出す" },
+  { sev: "info", code: "F-CALLER", subject: "s-vs-int", view: "service", msg: "vs_app_internal の呼び出し元は設定に無いので、入口の線を描かない" },
+  { sev: "info", code: "F-NO-ISP-LINK", subject: "site1-edge-01", msg: "ISP との物理の線は LLDP に無いので物理構成図に描かない。BGP の隣接（設定）は論理図に出す" },
+];
+const POS = {
+  physical: {
+    "site1-edge-01": [560, 85], "site1-edge-02": [940, 85],
+    "site1-fw-01": [560, 245], "site1-fw-02": [940, 245], "site1-core-01": [600, 405], "site1-core-02": [900, 405],
+    "site1-lb-01": [230, 540], "site1-lb-02": [1270, 540], "site1-tor-01": [600, 675], "site1-tor-02": [900, 675],
+    "grp-web": [450, 820], "grp-app": [750, 820], "grp-db": [1050, 820] },
+  logical: {
+    "isp-a": [560, 60], "isp-b": [940, 60], "site1-edge-01": [560, 190], "site1-edge-02": [940, 190],
+    "site1-fw-01": [560, 330], "site1-fw-02": [940, 330], "site1-core-01": [600, 480], "site1-core-02": [900, 480],
+    "site1-lb-01": [250, 480], "site1-lb-02": [1250, 480], "grp-web": [450, 880], "grp-app": [750, 880], "grp-db": [1050, 880] },
+  service: {
+    "s-inet": [650, 60], "s-nat-www": [420, 200], "s-nat-api": [880, 200], "s-vs-www": [420, 340], "s-vs-api": [880, 340],
+    "s-vs-int": [1260, 340], "s-pool-web": [420, 480], "s-pool-api": [1070, 480], "s-mem-web": [420, 620], "s-mem-app": [1070, 620] },
+};
+const BANDS = {
+  physical: [["エッジ", 0, 165], ["ファイアウォール", 165, 160], ["コア", 325, 160], ["負荷分散", 485, 110], ["アクセス", 595, 160], ["サーバー", 755, 135]],
+  logical: [["インターネット", 0, 120], ["エッジ", 120, 140], ["ファイアウォール", 260, 145], ["コア・負荷分散", 405, 165], ["セグメント", 570, 220], ["サーバー", 790, 150]],
+  service: [["外部", 0, 130], ["NAT（FW）", 130, 140], ["VIP（LB）", 270, 140], ["プール", 410, 140], ["メンバー", 550, 130]],
+};
+const SIZE = { physical: [1500, 890], logical: [1500, 940], service: [1500, 690] };
+const NOTES = {
+  physical: ["線の太さ: 1G・10G・100G。LAG はメンバーのポートを枠で囲んで名前を添える", "LB の 4 本はコア側の LLDP だけで引いた（検査 F-ONESIDED）", "線は LLDP（show）で確かめたものだけ。ISP との線と LB の HA ポートの線は出力に無いので描かない"],
+  logical: ["L3 を持つ機器だけ。L2 のアクセススイッチ（site1-tor-01・02）と HA 用の 192.168.255.0/30 は省略", "数字は機器の IP の末尾（.10 は BIG-IP の浮動 IP）"],
+  service: ["点線は設定上のつながり（実際の通信の向き: 上 → 下）", "vs_app_internal の呼び出し元は設定から分からない"],
+};
+
+function initialState() {
+  const nodes = {};
+  for (const d of DEVICES) nodes[d.id] = Object.assign({}, d);
+  for (const o of OTHERS) nodes[o.id] = Object.assign({}, o);
+  return { nodes, links: LINKS.map((l, i) => Object.assign({ id: "link-" + i }, l)), pos: JSON.parse(JSON.stringify(POS)), seq: 0 };
+}
+
+function nodeSize(view, n, icon) {
+  if (view === "service") return n.kind === "external" ? [170, 70] : n.kind === "group" ? [190, 56] : [220, 58];
+  if (n.kind === "external") return [150, 72];
+  if (n.kind === "group") return [180, 56];
+  if (view === "logical") {
+    if (icon === "symbol") return ({ router: [78, 53], firewall: [36, 70], l3switch: [60, 60], lb: [62, 54], l2switch: [80, 40] })[ROLES[n.role].sym] || [60, 60];
+    return ({ ellipse: [96, 56], hexagon: [96, 56], rect: [64, 56], rhombus: [90, 62] })[ROLES[n.role].shape] || [80, 56];
+  }
+  return [200, 66];
+}
+const portW = (t) => Math.max(44, Math.round(t.length * 6.1 + 12));
+const natural = (a, b) => a.localeCompare(b, "en", { numeric: true });
+
+/* 物理: 線の端を相手の向きで上下左右の辺に分け、相手の位置の順にポートの箱を並べる */
+function physical(state, icon) {
+  const view = "physical", pos = state.pos[view], boxes = {}, ports = [], edges = [], lags = [];
+  for (const id of Object.keys(state.nodes)) {
+    const n = state.nodes[id]; if (!pos[id]) continue;
+    const [w, h] = nodeSize(view, n, icon); boxes[id] = { id, n, cx: pos[id][0], cy: pos[id][1], w, h };
+  }
+  const ends = {};
+  for (const l of state.links) {
+    if (!boxes[l.a] || !boxes[l.b]) continue;
+    for (const [me, port, other, lag] of [[l.a, l.pa, l.b, l.lagA], [l.b, l.pb, l.a, l.lagB]]) {
+      const A = boxes[me], B = boxes[other], dx = B.cx - A.cx, dy = B.cy - A.cy;
+      const side = Math.abs(dy) > 40 ? (dy < 0 ? "top" : "bottom") : (dx < 0 ? "left" : "right");
+      (ends[me] = ends[me] || []).push({ link: l, port, other, lag, side, ox: B.cx, oy: B.cy });
+    }
+  }
+  /* 1 回目: 辺ごとのポートと箱の幅を決める */
+  for (const id of Object.keys(boxes)) {
+    const b = boxes[id], list = ends[id] || [];
+    const sides = { top: [], bottom: [], left: [], right: [] };
+    for (const e of list) sides[e.side].push(e);
+    sides.top.sort((p, q) => p.ox - q.ox || natural(p.port, q.port)); sides.bottom.sort((p, q) => p.ox - q.ox || natural(p.port, q.port));
+    sides.left.sort((p, q) => p.oy - q.oy || natural(p.port, q.port)); sides.right.sort((p, q) => p.oy - q.oy || natural(p.port, q.port));
+    b.sides = sides;
+    if (b.n.kind === "device") b.w = Math.max(b.w, Math.max(sum(sides.top), sum(sides.bottom)) + 24);
+  }
+  /* 2 回目: 段ごとに、隣の箱との隙間を「側面のポートがはみ出す幅 + 線の長さ」以上に広げる。段の中心は保つ */
+  const rows = {};
+  for (const b of Object.values(boxes)) (rows[b.cy] = rows[b.cy] || []).push(b);
+  const outside = (arr) => arr.length ? Math.max(...arr.map((e) => portW(e.port))) - 10 : 0;
+  for (const row of Object.values(rows)) {
+    row.sort((p, q) => p.cx - q.cx);
+    const center = (row[0].cx + row[row.length - 1].cx) / 2;
+    for (let i = 1; i < row.length; i++) {
+      const left = row[i - 1], right = row[i];
+      const ext = outside(left.sides.right) + outside(right.sides.left);
+      const need = ext ? ext + 90 : 60, gap = (right.cx - right.w / 2) - (left.cx + left.w / 2);
+      if (gap < need) for (let j = i; j < row.length; j++) row[j].cx += need - gap;
+    }
+    const shift = center - (row[0].cx + row[row.length - 1].cx) / 2;
+    for (const b of row) b.cx += shift;
+  }
+  /* 3 回目: ポートを置く */
+  const anchor = {};
+  for (const id of Object.keys(boxes)) {
+    const b = boxes[id], hasPorts = b.n.kind === "device", sides = b.sides;
+    b.x = b.cx - b.w / 2; b.y = b.cy - b.h / 2;
+    for (const s of ["top", "bottom"]) {
+      const arr = sides[s]; if (!arr.length) continue;
+      if (hasPorts) {
+        let x = b.cx - sum(arr) / 2;
+        for (const e of arr) {
+          const w = portW(e.port), y = s === "top" ? b.y - 8 : b.y + b.h - 8;
+          const pid = "port:" + id + ":" + e.port;
+          ports.push({ id: pid, parent: id, x, y, w, h: 16, label: e.port, lag: e.lag, side: s });
+          anchor[e.link.id + ":" + id] = { x: x + w / 2, y: s === "top" ? y : y + 16, cell: pid, fx: 0.5, fy: s === "top" ? 0 : 1, lag: e.lag, side: s };
+          x += w + 6;
+        }
+      } else {
+        arr.forEach((e, i) => {
+          const fx = (i + 1) / (arr.length + 1);
+          anchor[e.link.id + ":" + id] = { x: b.x + b.w * fx, y: s === "top" ? b.y : b.y + b.h, cell: id, fx, fy: s === "top" ? 0 : 1, side: s };
+        });
+      }
+    }
+    for (const s of ["left", "right"]) {
+      const arr = sides[s]; if (!arr.length) continue;
+      const total = arr.length * 16 + (arr.length - 1) * 8; let y = b.cy - total / 2;
+      for (const e of arr) {
+        const w = portW(e.port), x = s === "left" ? b.x - w + 10 : b.x + b.w - 10;
+        const pid = "port:" + id + ":" + e.port;
+        ports.push({ id: pid, parent: id, x, y, w, h: 16, label: e.port, lag: e.lag, side: s });
+        anchor[e.link.id + ":" + id] = { x: s === "left" ? x : x + w, y: y + 8, cell: pid, fx: s === "left" ? 0 : 1, fy: 0.5, lag: e.lag, side: s };
+        y += 24;
+      }
+    }
+  }
+  const labelled = new Set();
+  for (const l of state.links) {
+    const A = anchor[l.id + ":" + l.a], B = anchor[l.id + ":" + l.b]; if (!A || !B) continue;
+    const bundleKey = [l.a, l.b, l.lagA || l.pa, l.note].join("|"), showNote = l.note && !labelled.has(bundleKey);
+    if (showNote) labelled.add(bundleKey);
+    edges.push({ id: l.id, ref: l, x1: A.x, y1: A.y, x2: B.x, y2: B.y, src: A, dst: B, width: SPEED[l.speed] || 1.5,
+      added: l.src === "manual", dashed: false, label: showNote ? l.note : "", lt: 0.5 });
+  }
+  /* LAG: 同じ機器・同じ辺に同じ LAG のポートが 2 つ以上あるとき、メンバーのポートの箱を 1 つの枠で囲み、名前を添える。
+     線の向き（同じ相手か、vPC で別の相手か）に関係なく「このポートの束」が読める。名前は線の出ない側に置く */
+  const groups = {};
+  for (const p of ports) if (p.lag) (groups[p.parent + "|" + p.lag + "|" + p.side] = groups[p.parent + "|" + p.lag + "|" + p.side] || []).push(p);
+  for (const key of Object.keys(groups).sort()) {
+    const arr = groups[key]; if (arr.length < 2) continue;
+    const [dev, lag, side] = key.split("|"), pad = 3;
+    const x = Math.min(...arr.map((p) => p.x)) - pad, y = Math.min(...arr.map((p) => p.y)) - pad;
+    const w = Math.max(...arr.map((p) => p.x + p.w)) + pad - x, h = Math.max(...arr.map((p) => p.y + p.h)) + pad - y;
+    const vertical = side === "left" || side === "right";
+    const tw = lag.length * 6.2 + 8;
+    const tx = vertical ? x + w / 2 - tw / 2 : x + w + 2, ty = vertical ? y - 16 : side === "top" ? y - 13 : y + h - 1;
+    lags.push({ id: "lag:" + dev + ":" + lag, x, y, w, h, label: lag, tx, ty, tw });
+  }
+  return { view, boxes, ports, edges, lags, bars: [] };
+  function sum(arr) { return arr.reduce((s, e) => s + portW(e.port) + 6, -6); }
+}
+
+function logical(state, icon) {
+  const view = "logical", pos = state.pos[view], boxes = {}, edges = [], bars = [];
+  for (const id of Object.keys(pos)) {
+    const n = state.nodes[id]; if (!n) continue;
+    const [w, h] = nodeSize(view, n, icon);
+    boxes[id] = { id, n, cx: pos[id][0], cy: pos[id][1], w, h, x: pos[id][0] - w / 2, y: pos[id][1] - h / 2, below: n.kind === "device" };
+  }
+  const rowsL = {};
+  for (const b of Object.values(boxes)) if (b.below) (rowsL[b.cy] = rowsL[b.cy] || []).push(b);
+  for (const row of Object.values(rowsL)) { const c = row.reduce((t, b) => t + b.cx, 0) / row.length; for (const b of row) b.side = row.length > 1 && b.cx < c ? "left" : "right"; }
+  P2P.forEach(([a, b, net], i) => {
+    const A = boxes[a], B = boxes[b]; if (!A || !B) return;
+    const same = Math.abs(A.cy - B.cy) < 20;
+    const [ax, ay, afx, afy] = same ? [A.x + A.w, A.cy, 1, 0.5] : A.cy < B.cy ? [A.cx, A.y + A.h, 0.5, 1] : [A.cx, A.y, 0.5, 0];
+    const [bx, by, bfx, bfy] = same ? [B.x, B.cy, 0, 0.5] : A.cy < B.cy ? [B.cx, B.y, 0.5, 0] : [B.cx, B.y + B.h, 0.5, 1];
+    edges.push({ id: "p2p-" + i, ref: { net }, x1: ax, y1: ay, x2: bx, y2: by, src: { cell: a, fx: afx, fy: afy }, dst: { cell: b, fx: bfx, fy: bfy },
+      width: 1.6, dashed: false, label: net, lt: same ? 0.5 : 0.3, below: A.below && !same });
+  });
+  for (const net of NETS) {
+    const xs = net.att.map(([id]) => boxes[id] && boxes[id].cx).filter((v) => v !== undefined);
+    const x1 = Math.min(...xs) - 70, x2 = Math.max(...xs) + 70, bar = { id: net.id, x: x1, y: net.y, w: x2 - x1, h: 20, label: net.label, color: ZONE[net.zone].color };
+    bars.push(bar);
+  }
+  /* 機器から棒への線は、棒ごとに出口を少しずらして重ならないようにする */
+  const order = {};
+  for (const net of NETS) for (const [id] of net.att) (order[id] = order[id] || []).push(net.id);
+  for (const net of NETS) {
+    const bar = bars.find((b) => b.id === net.id);
+    for (const [id, ip] of net.att) {
+      const B = boxes[id]; if (!B) continue;
+      const list = order[id], k = list.indexOf(net.id), spread = Math.min(22, (B.w + 20) / Math.max(1, list.length - 1));
+      const x = B.cx + (k - (list.length - 1) / 2) * spread;
+      const fromAbove = B.cy < bar.y;
+      const y1 = fromAbove ? B.y + B.h : B.y;
+      edges.push({ id: "att-" + net.id + "-" + id, ref: { net: net.label, host: id }, x1: x, y1, x2: x, y2: fromAbove ? bar.y : bar.y + bar.h,
+        src: { cell: id, fx: (x - B.x) / B.w, fy: fromAbove ? 1 : 0 }, dst: { cell: bar.id, fx: (x - bar.x) / bar.w, fy: fromAbove ? 0 : 1 },
+        width: 1.4, dashed: false, label: ip, lt: fromAbove ? 0.9 : 0.12, small: true });
+    }
+  }
+  return { view, boxes, ports: [], edges, lags: [], bars };
+}
+
+function service(state) {
+  const view = "service", pos = state.pos[view], boxes = {}, edges = [];
+  for (const n of SVC_NODES) {
+    const p = pos[n.id], [w, h] = nodeSize(view, n);
+    boxes[n.id] = { id: n.id, n, cx: p[0], cy: p[1], w, h, x: p[0] - w / 2, y: p[1] - h / 2 };
+  }
+  SVC_EDGES.forEach(([a, b], i) => {
+    const A = boxes[a], B = boxes[b];
+    edges.push({ id: "svc-" + i, ref: {}, x1: A.cx, y1: A.y + A.h, x2: B.cx, y2: B.y, src: { cell: a, fx: 0.5, fy: 1 }, dst: { cell: b, fx: 0.5, fy: 0 },
+      width: 1.6, dashed: true, label: "", lt: 0.5, arrow: true });
+  });
+  return { view, boxes, ports: [], edges, lags: [], bars: [] };
+}
+
+function compute(state, view, icon) {
+  const g = view === "physical" ? physical(state, icon) : view === "logical" ? logical(state, icon) : service(state);
+  g.bands = BANDS[view]; g.size = SIZE[view]; g.notes = NOTES[view]; return g;
+}
+
+/* ---- draw.io（圧縮しない XML。ID は機器名とポート名から決まる） ---- */
+const C = { l3: "#26384a", l3t: "#ffffff", l2: "#c9d4dc", l2t: "#13202b", stroke: "#13202b", grp: "#ffffff", grpS: "#5d6f7d",
+  link: "#1f2d38", bandA: "#edf1f3", bandB: "#f6f8f8", bandT: "#6a7c89", bar: "#4f6475", added: "#7c3aed" };
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const num = (v) => String(Math.round(v * 100) / 100);
+function nodeStyle(view, n, icon, side) {
+  const role = ROLES[n.role] || ROLES.access;
+  const dashed = n.added ? `dashed=1;strokeColor=${C.added};` : "";
+  if (n.kind === "external") return `ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=${C.grp};strokeColor=${C.grpS};fontColor=${C.l2t};fontSize=12;`;
+  if (n.kind === "group") return `rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=${C.grp};strokeColor=${C.grpS};fontColor=${C.l2t};fontSize=12;`;
+  if (n.kind === "svc") return `rounded=${n.svc === "pool" ? 1 : 0};whiteSpace=wrap;html=1;fillColor=${n.svc === "vip" ? C.l3 : C.grp};strokeColor=${C.stroke};fontColor=${n.svc === "vip" ? C.l3t : C.l2t};fontSize=12;`;
+  const fill = role.color, font = "#ffffff";
+  const below = side === "left" ? "labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=8;"
+    : side === "right" ? "labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=8;"
+    : "verticalLabelPosition=bottom;verticalAlign=top;labelPosition=center;align=center;";
+  if (view === "logical" && icon === "symbol") {
+    const base = `sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=${fill};strokeColor=#ffffff;strokeWidth=2;${below}outlineConnect=0;fontSize=12;`;
+    const map = { router: "mxgraph.cisco.routers.router", firewall: "mxgraph.cisco.security.firewall", l3switch: "mxgraph.cisco.switches.layer_3_switch", l2switch: "mxgraph.cisco.switches.workgroup_switch" };
+    if (role.sym === "lb") return `shape=mxgraph.networks2.icon;aspect=fixed;fillColor=#EDEDED;strokeColor=#000000;gradientColor=#5B6163;network2IconShadow=1;network2bgFillColor=none;network2Icon=mxgraph.networks2.load_balancer;network2IconW=0.86;network2IconH=0.76;html=1;${below}fontSize=12;${dashed}`;
+    return `shape=${map[role.sym]};${base}${dashed}`;
+  }
+  if (view === "logical") {
+    const shape = { ellipse: "ellipse;", hexagon: "shape=hexagon;perimeter=hexagonPerimeter2;size=0.22;", rect: "rounded=0;", rhombus: "rhombus;" }[role.shape];
+    return `${shape}html=1;fillColor=${fill};strokeColor=${fill};${below}fontSize=12;${side ? "whiteSpace=nowrap;" : "whiteSpace=wrap;"}${dashed}`;
+  }
+  return `rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=${fill};strokeColor=${fill};fontColor=${font};fontSize=12;${dashed}`;
+}
+function nodeValue(view, n) {
+  const sub = n.kind === "device" ? `${ROLES[n.role].short} · ${n.vendor} ${n.model}` : n.sub || "";
+  return sub ? `<b>${esc(n.label || n.id)}</b><br><font style="font-size:10px">${esc(sub)}</font>` : `<b>${esc(n.label || n.id)}</b>`;
+}
+function page(state, view, icon, title) {
+  const g = compute(state, view, icon), out = [], W = g.size[0];
+  const cell = (s) => out.push("        " + s);
+  cell('<mxCell id="0" />');
+  cell('<mxCell id="L-bands" value="区域" parent="0" />');
+  cell('<mxCell id="L-links" value="線" parent="0" />');
+  cell('<mxCell id="L-nodes" value="機器" parent="0" />');
+  cell('<mxCell id="L-legend" value="凡例" parent="0" />');
+  [].forEach(([label, y, h], i) => cell(`<mxCell id="band:${view}:${i}" value="${esc(label)}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${i % 2 ? C.bandB : C.bandA};strokeColor=none;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontSize=12;fontColor=${C.bandT};" vertex="1" parent="L-bands"><mxGeometry x="0" y="${num(y)}" width="${W}" height="${num(h)}" as="geometry" /></mxCell>`));
+  for (const b of g.bars) cell(`<mxCell id="${esc(b.id)}" value="${esc(b.label)}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${b.color};strokeColor=none;fontColor=#ffffff;fontSize=11;fontFamily=Courier New;align=left;spacingLeft=8;" vertex="1" parent="L-nodes"><mxGeometry x="${num(b.x)}" y="${num(b.y)}" width="${num(b.w)}" height="${num(b.h)}" as="geometry" /></mxCell>`);
+  for (const id of Object.keys(g.boxes).sort()) {
+    const b = g.boxes[id], n = b.n;
+    cell(`<mxCell id="${esc(id)}" value="${esc(nodeValue(view, n))}" style="${nodeStyle(view, n, icon, b.side)}" vertex="1" parent="L-nodes"><mxGeometry x="${num(b.x)}" y="${num(b.y)}" width="${num(b.w)}" height="${num(b.h)}" as="geometry" /></mxCell>`);
+    if (view === "physical" && icon === "symbol" && n.kind === "device") {
+      const sym = { router: "mxgraph.cisco.routers.router", firewall: "mxgraph.cisco.security.firewall", l3switch: "mxgraph.cisco.switches.layer_3_switch", l2switch: "mxgraph.cisco.switches.workgroup_switch", lb: "mxgraph.cisco.misc.generic_processor" }[ROLES[n.role].sym];
+      if (ROLES[n.role].sym !== "lb") cell(`<mxCell id="icon:${esc(id)}" value="" style="shape=${sym};sketch=0;html=1;fillColor=#ffffff;strokeColor=${C.stroke};strokeWidth=1;outlineConnect=0;" vertex="1" connectable="0" parent="${esc(id)}"><mxGeometry x="10" y="${num(b.h / 2 - 12)}" width="34" height="24" as="geometry" /></mxCell>`);
+    }
+  }
+  for (const p of g.ports) {
+    const par = g.boxes[p.parent];
+    cell(`<mxCell id="${esc(p.id)}" value="${esc(p.label)}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=${C.l3};fontColor=${C.l2t};fontSize=9;fontFamily=Courier New;spacing=0;resizable=0;" vertex="1" parent="${esc(p.parent)}"><mxGeometry x="${num(p.x - par.x)}" y="${num(p.y - par.y)}" width="${num(p.w)}" height="16" as="geometry" /></mxCell>`);
+  }
+  for (const e of g.edges) {
+    const color = e.added ? C.added : C.link, dash = e.dashed || e.added ? "dashed=1;" : "";
+    const arrow = e.arrow ? "endArrow=block;endFill=1;endSize=6;" : "endArrow=none;";
+    const st = `${arrow}html=1;rounded=0;edgeStyle=none;jumpStyle=arc;jumpSize=8;strokeColor=${color};strokeWidth=${num(e.width)};${dash}exitX=${num(e.src.fx)};exitY=${num(e.src.fy)};exitDx=0;exitDy=0;entryX=${num(e.dst.fx)};entryY=${num(e.dst.fy)};entryDx=0;entryDy=0;`;
+    cell(`<mxCell id="${esc(e.id)}" value="" style="${st}" edge="1" parent="L-links" source="${esc(e.src.cell)}" target="${esc(e.dst.cell)}"><mxGeometry relative="1" as="geometry" /></mxCell>`);
+    if (e.label) cell(`<mxCell id="${esc(e.id)}:label" value="${esc(e.label)}" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=10;fontFamily=Courier New;${e.small ? "labelBackgroundColor=#1f2d38;fontColor=#ffffff;spacingLeft=3;spacingRight=3;" : "labelBackgroundColor=#ffffff;"}" vertex="1" connectable="0" parent="${esc(e.id)}"><mxGeometry x="${num(e.lt * 2 - 1)}" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry></mxCell>`);
+  }
+  for (const l of g.lags) {
+    cell(`<mxCell id="${esc(l.id)}" value="" style="rounded=1;arcSize=20;fillColor=none;strokeColor=${C.link};strokeWidth=1.5;connectable=0;" vertex="1" parent="L-nodes"><mxGeometry x="${num(l.x)}" y="${num(l.y)}" width="${num(l.w)}" height="${num(l.h)}" as="geometry" /></mxCell>`);
+    cell(`<mxCell id="${esc(l.id)}:label" value="${esc(l.label)}" style="rounded=1;arcSize=30;html=1;fontSize=9;fontFamily=Courier New;fillColor=${C.link};strokeColor=none;fontColor=#ffffff;spacing=0;connectable=0;" vertex="1" parent="L-nodes"><mxGeometry x="${num(l.tx)}" y="${num(l.ty)}" width="${num(l.tw)}" height="14" as="geometry" /></mxCell>`);
+  }
+  g.notes.forEach((t, i) => cell(`<mxCell id="note:${view}:${i}" value="${esc(t)}" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=${C.bandT};" vertex="1" parent="L-legend"><mxGeometry x="12" y="${num(g.size[1] + 8 + i * 20)}" width="900" height="18" as="geometry" /></mxCell>`));
+  legend(view, icon, W + 30, cell);
+  return [
+    `  <diagram id="${view}" name="${esc(title)}">`,
+    `    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="${W + 300}" pageHeight="${g.size[1] + 80}" math="0" shadow="0">`,
+    "      <root>", ...out, "      </root>", "    </mxGraphModel>", "  </diagram>"].join("\n");
+}
+function legend(view, icon, x, cell) {
+  let y = 0;
+  cell(`<mxCell id="legend:${view}" value="凡例" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=${C.grpS};align=left;verticalAlign=top;spacingLeft=10;fontStyle=1;fontSize=12;" vertex="1" parent="L-legend"><mxGeometry x="${x}" y="0" width="230" height="${view === "service" ? 150 : view === "logical" ? 330 : 366}" as="geometry" /></mxCell>`);
+  const row = (id, style, w, h, text) => {
+    y += 36;
+    cell(`<mxCell id="legend:${view}:${id}" value="" style="${style}" vertex="1" parent="L-legend"><mxGeometry x="${x + 12}" y="${y - h / 2}" width="${w}" height="${h}" as="geometry" /></mxCell>`);
+    cell(`<mxCell id="legend:${view}:${id}:t" value="${esc(text)}" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="L-legend"><mxGeometry x="${x + 70}" y="${y - 10}" width="150" height="20" as="geometry" /></mxCell>`);
+  };
+  if (view === "service") {
+    row("vip", nodeStyle("service", { kind: "svc", svc: "vip" }), 44, 22, "VIP（仮想サーバー）");
+    row("pool", nodeStyle("service", { kind: "svc", svc: "pool" }), 44, 22, "プール・NAT");
+    row("flow", `shape=line;strokeColor=${C.link};dashed=1;strokeWidth=1.6;`, 44, 6, "設定上のつながり");
+    return;
+  }
+  for (const r of ["edge", "firewall", "core", "lb", "access"]) {
+    if (view === "logical" && r === "access") continue;
+    const st = nodeStyle(view, { kind: "device", role: r }, icon);
+    row(r, view === "logical" ? st.replace(/verticalLabelPosition=bottom;/, "") : st, 44, 26, ROLES[r].label);
+  }
+  row("grp", nodeStyle(view, { kind: "group" }), 44, 22, "サーバー群（まとめて 1 つ）");
+  if (view === "physical") {
+    row("g1", `shape=line;strokeColor=${C.link};strokeWidth=1.5;`, 44, 6, "1G");
+    row("g10", `shape=line;strokeColor=${C.link};strokeWidth=2.6;`, 44, 6, "10G");
+    row("g100", `shape=line;strokeColor=${C.link};strokeWidth=5;`, 44, 6, "100G");
+    row("lag", `rounded=1;arcSize=20;fillColor=none;strokeColor=${C.link};strokeWidth=1.5;`, 44, 16, "LAG（ポートを枠で囲む）");
+  } else for (const z of Object.keys(ZONE)) row("seg-" + z, `rounded=0;fillColor=${ZONE[z].color};strokeColor=none;`, 44, 12, "セグメント · " + ZONE[z].label);
+}
+function exportDrawio(state, icon) {
+  return ['<mxfile host="netdiagram-poc" version="0.1">', page(state, "physical", icon, "物理構成図"), page(state, "logical", icon, "論理構成図"), page(state, "service", icon, "サービス経路図"), "</mxfile>", ""].join("\n");
+}
+function exportPage(state, view, icon) {
+  const p = page(state, view, icon, view);
+  return p.slice(p.indexOf("<mxGraphModel"), p.indexOf("</mxGraphModel>") + "</mxGraphModel>".length).replace(/^ {4}/gm, "");
+}
+root.NetPoC = { ZONE, ROLES, SRC, SPEED_LABEL, FINDINGS, SVC_NODES, NETS, P2P, initialState, compute, exportDrawio, exportPage, nodeSize };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<script>
+/* ---- 画面（SVG の描画と操作） ---- */
+(function () {
+"use strict";
+const P = window.NetPoC, NS = "http://www.w3.org/2000/svg";
+const $ = (s) => document.querySelector(s), svg = $("#svg"), panel = $("#panel"), stage = $("#stage");
+let state = P.initialState(), view = "physical", icon = "generic", mode = "select", sel = null, linkFrom = null, query = "";
+const vb = { physical: null, logical: null, service: null };
+const keep = (k, v) => { try { localStorage.setItem("netpoc:" + k, v); } catch (e) { /* 保存できなくても動く */ } };
+try { icon = localStorage.getItem("netpoc:icon") || icon; } catch (e) { /* 既定のまま */ }
+
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const text = (parent, x, y, s, cls, anchor) => { const t = el("text", { x, y, class: cls || "", "text-anchor": anchor || "middle" }, parent); t.textContent = s; return t; };
+const viewNodes = () => view === "service" ? P.SVC_NODES.map((n) => n.id) : Object.keys(state.pos[view]).filter((id) => state.nodes[id]);
+
+function neighborsOf(id) {
+  const s = new Set([id]), ls = new Set();
+  if (view === "physical") for (const l of state.links) { if (l.a === id || l.b === id) { s.add(l.a); s.add(l.b); ls.add(l.id); } }
+  return { nodes: s, links: ls };
+}
+function matches() {
+  const q = query.trim().toLowerCase(); if (!q) return null;
+  const hit = new Set();
+  for (const id of viewNodes()) {
+    const n = state.nodes[id] || P.SVC_NODES.find((x) => x.id === id);
+    const hay = [id, n.label, n.sub, n.model, n.vendor, n.members, ...Object.keys(n.ifs || {}), ...Object.values(n.ifs || {})].join(" ").toLowerCase();
+    if (hay.includes(q)) hit.add(id);
+  }
+  if (view === "logical") for (const net of P.NETS) if (net.label.toLowerCase().includes(q)) for (const [id] of net.att) hit.add(id);
+  return hit;
+}
+
+function draw() {
+  if (view === "findings") return;
+  const g = P.compute(state, view, icon);
+  svg.textContent = "";
+  const [W, H] = g.size;
+  if (!vb[view]) vb[view] = [0, 0, W + 20, H + 60];
+  svg.setAttribute("viewBox", vb[view].join(" "));
+  const root = el("g", {}, svg);
+
+  const hit = matches(), focus = sel && sel.type === "node" ? neighborsOf(sel.id) : null;
+  const linkLayer = el("g", {}, root), nodeLayer = el("g", {}, root), labelLayer = el("g", {}, root);
+  for (const b of g.bars) {
+    const gb = el("g", { class: "netbar" }, nodeLayer);
+    el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 2, style: `fill:${b.color}` }, gb); text(gb, b.x + 8, b.y + 14, b.label, "", "start");
+  }
+  for (const e of g.edges) {
+    const d = `M${e.x1},${e.y1} L${e.x2},${e.y2}`;
+    const dim = focus ? !(focus.links.has(e.id) || (e.ref.host && focus.nodes.has(e.ref.host))) : false;
+    const hl = sel && sel.type === "link" && sel.id === e.id;
+    const ge = el("g", { class: dim ? "dim" : "", "data-link": e.ref.a ? e.id : "" }, linkLayer);
+    el("path", { d, class: "halo", "stroke-width": e.width + 5 }, ge);
+    el("path", { d, class: "link" + (e.dashed ? " dashed" : "") + (e.added ? " added" : "") + (hl || (focus && focus.links.has(e.id)) ? " hl" : ""), "stroke-width": e.width, "marker-end": e.arrow ? "url(#arrow)" : "" }, ge);
+    if (e.ref.a) { const hitp = el("path", { d, stroke: "transparent", "stroke-width": 12, fill: "none", style: "cursor:pointer" }, ge); hitp.addEventListener("click", (ev) => { ev.stopPropagation(); select({ type: "link", id: e.id }); }); }
+    if (e.label) {
+      const lx = e.x1 + (e.x2 - e.x1) * e.lt, ly = e.y1 + (e.y2 - e.y1) * e.lt;
+      const gl = el("g", { class: "elabel" + (dim ? " dim" : "") }, labelLayer);
+      const w = e.label.length * 6.2 + 8;
+      const ox = e.small ? 4 : -w / 2;
+      el("rect", { x: lx + ox, y: ly - 8, width: w, height: 15, rx: e.small ? 7 : 2, class: e.small ? "pill" : "" }, gl); text(gl, lx + ox + w / 2, ly + 3.5, e.label, e.small ? "pill-t" : "");
+    }
+  }
+  const defs = el("defs", {}, svg);
+  const mk = el("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0 L10,5 L0,10 z", fill: "currentColor", style: "color:var(--link);fill:var(--link)" }, mk);
+  const lagLayer = el("g", {}, root);
+  for (const l of g.lags) {
+    const gl = el("g", { class: focus ? "dim" : "" }, lagLayer);
+    el("rect", { x: l.x, y: l.y, width: l.w, height: l.h, rx: 4, class: "lag" }, gl);
+    el("rect", { x: l.tx, y: l.ty, width: l.tw, height: 14, rx: 4, class: "lag-tag" }, gl); text(gl, l.tx + l.tw / 2, l.ty + 10.5, l.label, "lag-text");
+  }
+  for (const id of Object.keys(g.boxes).sort()) {
+    const b = g.boxes[id], n = b.n;
+    const cls = ["node"];
+    if (focus && !focus.nodes.has(id)) cls.push("dim");
+    if (sel && sel.type === "node" && sel.id === id) cls.push("sel");
+    if (hit && hit.has(id)) cls.push("match");
+    if (n.added) cls.push("added-node");
+    if (linkFrom === id) cls.push("sel");
+    const gn = el("g", { class: cls.join(" "), "data-id": id, tabindex: 0, role: "button", "aria-label": (n.label || id) + " " + (P.ROLES[n.role] ? P.ROLES[n.role].label : "") }, nodeLayer);
+    drawNode(gn, b, n);
+    gn.addEventListener("pointerdown", (ev) => startDrag(ev, id));
+    gn.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); clickNode(id); } });
+  }
+  for (const p of g.ports) {
+    const dim = focus && !focus.nodes.has(p.parent);
+    const gp = el("g", { class: "port" + (dim ? " dim" : "") }, nodeLayer);
+    el("rect", { x: p.x, y: p.y, width: p.w, height: p.h, rx: 2 }, gp); text(gp, p.x + p.w / 2, p.y + 11.5, p.label);
+  }
+  g.notes.forEach((t, i) => text(root, 14, H + 22 + i * 18, t, "note", "start"));
+  $("#hint").textContent = mode === "link" ? (linkFrom ? `${linkFrom} から線を引く相手をクリック` : "線の始点の機器をクリック（物理構成図）") : "ドラッグで移動 · ホイールで拡大縮小 · 機器をクリックで詳細";
+  $("#qcount").textContent = hit ? `${hit.size} 件` : "";
+}
+
+function drawNode(g, b, n) {
+  const role = P.ROLES[n.role] || P.ROLES.access, l3 = role.layer === 3;
+  const fillCls = n.kind === "external" ? "n-ext" : n.kind === "group" ? "n-grp" : n.kind === "svc" ? (n.svc === "vip" ? "n-l3" : "n-grp") : "r-" + n.role;
+  const txtCls = fillCls === "n-l3" || fillCls.startsWith("r-") ? "t-l3" : "t-l2";
+  const label = n.label || n.id, sub = n.kind === "device" ? `${role.short || ""} · ${n.vendor} ${n.model}` : n.sub;
+  const unconfirmed = n.kind === "external" ? " unconfirmed" : "";
+  el("rect", { x: b.x - 6, y: b.y - 6, width: b.w + 12, height: b.h + (view === "logical" && n.kind === "device" ? 44 : 12), class: "hit" }, g);
+  if (n.kind === "external") {
+    const { x, y, w, h } = b;
+    el("path", { class: "shape " + fillCls + unconfirmed, "stroke-width": 1.4, d: `M${x + w * .25},${y + h * .85} C${x},${y + h * .85} ${x},${y + h * .4} ${x + w * .22},${y + h * .42} C${x + w * .22},${y + h * .05} ${x + w * .6},${y} ${x + w * .62},${y + h * .3} C${x + w * .75},${y + h * .12} ${x + w},${y + h * .25} ${x + w * .9},${y + h * .5} C${x + w * 1.02},${y + h * .62} ${x + w * .95},${y + h * .9} ${x + w * .75},${y + h * .85} Z` }, g);
+    text(g, b.cx, b.cy + (sub ? 0 : 4), label, "t-ext").setAttribute("font-weight", "700");
+    if (sub) text(g, b.cx, b.cy + 15, sub, "t-ext t-sub");
+    return;
+  }
+  if (view === "logical" && n.kind === "device") {
+    if (icon === "symbol") symbol(g, role.sym, b, fillCls);
+    else shapeOf(g, role.shape, b, fillCls);
+    const lx = b.side === "left" ? b.x - 8 : b.x + b.w + 8, anc = b.side === "left" ? "end" : "start";
+    text(g, lx, b.cy - 2, label, "t-below", anc).setAttribute("font-weight", "700");
+    text(g, lx, b.cy + 13, sub, "t-below t-sub", anc);
+    return;
+  }
+  el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: n.kind === "svc" && n.svc !== "pool" ? 2 : 8, class: "shape " + fillCls, "stroke-width": 1.4 }, g);
+  let tx = b.cx;
+  if (icon === "symbol" && n.kind === "device") { const ib = { x: b.x + 12, y: b.cy - 13, w: 34, h: 26, cx: b.x + 29, cy: b.cy }; symbol(g, role.sym, ib, "", txtCls); tx = b.cx + 18; }
+  if (n.kind === "group" && icon === "symbol") { symbol(g, "server", { x: b.x + 10, y: b.cy - 14, w: 20, h: 28, cx: b.x + 20, cy: b.cy }, "", "t-grp"); tx = b.cx + 12; }
+  text(g, tx, b.cy + (sub ? -1 : 4), label, txtCls).setAttribute("font-weight", "700");
+  if (sub) text(g, tx, b.cy + 14, sub, txtCls + " t-sub");
+}
+function shapeOf(g, shape, b, cls) {
+  const { x, y, w, h, cx, cy } = b, a = { class: "shape " + cls, "stroke-width": 1.4 };
+  if (shape === "ellipse") el("ellipse", Object.assign({ cx, cy, rx: w / 2, ry: h / 2 }, a), g);
+  else if (shape === "hexagon") el("polygon", Object.assign({ points: `${x + w * .2},${y} ${x + w * .8},${y} ${x + w},${cy} ${x + w * .8},${y + h} ${x + w * .2},${y + h} ${x},${cy}` }, a), g);
+  else if (shape === "rhombus") el("polygon", Object.assign({ points: `${cx},${y} ${x + w},${cy} ${cx},${y + h} ${x},${cy}` }, a), g);
+  else el("rect", Object.assign({ x, y, width: w, height: h, rx: 2 }, a), g);
+}
+/* ネットワーク記号（PoC の手描き。draw.io 側は組み込みの Cisco 記号を使う） */
+function symbol(g, sym, b, fillCls, strokeCls) {
+  const { x, y, w, h, cx, cy } = b;
+  const wrap = el("g", { class: strokeCls || "t-l3", style: "color: currentColor" }, g);
+  const fg = strokeCls ? null : "#ffffff";
+  const st = (extra) => Object.assign({ class: "icon", style: fg ? `stroke:${fg}` : "stroke: var(--fg)" }, extra);
+  if (fillCls) {
+    if (sym === "router") el("ellipse", { cx, cy, rx: w / 2, ry: h / 2, class: "shape " + fillCls, "stroke-width": 1.4 }, wrap);
+    else el("rect", { x, y, width: w, height: h, rx: 4, class: "shape " + fillCls, "stroke-width": 1.4 }, wrap);
+  }
+  const s = Math.min(w, h);
+  if (sym === "router") { for (const [dx, dy] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) { const ex = cx + dx * s * .32, ey = cy + dy * s * .26; el("line", st({ x1: cx + dx * s * .08, y1: cy + dy * s * .06, x2: ex, y2: ey }), wrap); } }
+  else if (sym === "l3switch" || sym === "l2switch") {
+    el("path", st({ d: `M${cx - s * .35},${cy - s * .12} H${cx + s * .3} m-${s * .1},-${s * .08} l${s * .1},${s * .08} l-${s * .1},${s * .08}` }), wrap);
+    el("path", st({ d: `M${cx + s * .35},${cy + s * .12} H${cx - s * .3} m${s * .1},-${s * .08} l-${s * .1},${s * .08} l${s * .1},${s * .08}` }), wrap);
+    if (sym === "l3switch") el("circle", st({ cx, cy, r: s * .07 }), wrap);
+  } else if (sym === "firewall") {
+    for (let i = 1; i < 4; i++) el("line", st({ x1: x + 3, y1: y + h * i / 4, x2: x + w - 3, y2: y + h * i / 4 }), wrap);
+    for (let i = 0; i < 4; i++) { const off = i % 2 ? w * .5 : w * .25; el("line", st({ x1: x + off, y1: y + h * i / 4, x2: x + off, y2: y + h * (i + 1) / 4 }), wrap); }
+  } else if (sym === "lb") {
+    el("line", st({ x1: x + w * .18, y1: cy, x2: x + w * .45, y2: cy }), wrap);
+    for (const dy of [-0.28, 0, 0.28]) el("line", st({ x1: x + w * .45, y1: cy, x2: x + w * .82, y2: cy + h * dy }), wrap);
+  } else if (sym === "server") {
+    el("rect", st({ x: x + 2, y: y + 1, width: w - 4, height: h - 2, rx: 2 }), wrap);
+    for (const f of [.3, .5]) el("line", st({ x1: x + 5, y1: y + h * f, x2: x + w - 5, y2: y + h * f }), wrap);
+  }
+}
+
+/* ---- 操作 ---- */
+let drag = null;
+function svgPoint(ev) { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+function startDrag(ev, id) {
+  ev.stopPropagation();
+  if (mode === "link") { clickNode(id); return; }
+  const p = svgPoint(ev), pos = state.pos[view][id];
+  drag = { id, dx: p.x - pos[0], dy: p.y - pos[1], moved: false };
+  svg.setPointerCapture(ev.pointerId);
+}
+svg.addEventListener("pointerdown", (ev) => {
+  if (ev.target.closest(".node")) return;
+  const r = svg.getBoundingClientRect();
+  drag = { pan: true, x: ev.clientX, y: ev.clientY, vb: vb[view].slice(), sx: vb[view][2] / r.width, moved: false };
+  svg.classList.add("panning"); svg.setPointerCapture(ev.pointerId);
+});
+svg.addEventListener("pointermove", (ev) => {
+  if (!drag) return;
+  if (drag.pan) {
+    const dx = (ev.clientX - drag.x) * drag.sx, dy = (ev.clientY - drag.y) * drag.sx;
+    if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+    vb[view] = [drag.vb[0] - dx, drag.vb[1] - dy, drag.vb[2], drag.vb[3]]; svg.setAttribute("viewBox", vb[view].join(" "));
+    return;
+  }
+  const p = svgPoint(ev);
+  const nx = Math.round((p.x - drag.dx) / 5) * 5, ny = Math.round((p.y - drag.dy) / 5) * 5;
+  const cur = state.pos[view][drag.id];
+  if (cur[0] !== nx || cur[1] !== ny) { drag.moved = true; state.pos[view][drag.id] = [nx, ny]; draw(); }
+});
+svg.addEventListener("pointerup", () => {
+  if (drag && !drag.pan && !drag.moved) clickNode(drag.id);
+  if (drag && drag.pan && !drag.moved) { sel = null; linkFrom = null; draw(); renderPanel(); }
+  drag = null; svg.classList.remove("panning");
+});
+svg.addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const p = svgPoint(ev), k = ev.deltaY > 0 ? 1.12 : 1 / 1.12, v = vb[view];
+  vb[view] = [p.x - (p.x - v[0]) * k, p.y - (p.y - v[1]) * k, v[2] * k, v[3] * k]; svg.setAttribute("viewBox", vb[view].join(" "));
+}, { passive: false });
+function zoom(k) { const v = vb[view], cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2; vb[view] = [cx - v[2] * k / 2, cy - v[3] * k / 2, v[2] * k, v[3] * k]; draw(); }
+$("#zin").onclick = () => zoom(1 / 1.25); $("#zout").onclick = () => zoom(1.25); $("#zfit").onclick = () => { vb[view] = null; draw(); };
+
+function clickNode(id) {
+  if (mode === "link" && view === "physical") {
+    if (!linkFrom) { linkFrom = id; draw(); return; }
+    if (linkFrom !== id) {
+      state.seq += 1;
+      const l = { id: "link-new-" + state.seq, a: linkFrom, pa: "new-" + state.seq + "a", b: id, pb: state.nodes[id].kind === "device" ? "new-" + state.seq + "b" : "", speed: 10000, src: "manual" };
+      state.links.push(l); linkFrom = null; setMode("select"); select({ type: "link", id: l.id }); return;
+    }
+    linkFrom = null; draw(); return;
+  }
+  select({ type: "node", id });
+}
+function select(s) { sel = s; draw(); renderPanel(); }
+function setMode(m) { mode = m; linkFrom = null; stage.classList.toggle("linking", m === "link"); for (const b of document.querySelectorAll("#modes button")) b.setAttribute("aria-pressed", String(b.dataset.mode === m)); draw(); }
+
+/* ---- 右の欄 ---- */
+const h = (tag, attrs, html) => { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (html !== undefined) e.innerHTML = html; return e; };
+const escH = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function renderPanel() {
+  panel.textContent = "";
+  if (view === "findings") return renderFindings();
+  if (sel && sel.type === "node") return renderNode(sel.id);
+  if (sel && sel.type === "link") return renderLink(sel.id);
+  const intro = h("section");
+  intro.append(h("h2", {}, { physical: "物理構成図", logical: "論理構成図", service: "サービス経路図" }[view]));
+  intro.append(h("p", { class: "infer", style: "margin:6px 0 0" }, { physical: "ポートとケーブルの単位。冗長の組は主系を左、上流を上に置いた。", logical: "L3 のセグメントと IP。2 台だけの /30・/31 は直線、それ以外は横棒。", service: "外からの通信が NAT・VIP・プールを通ってサーバーに届く道筋。" }[view]));
+  panel.append(intro);
+  panel.append(legendBox());
+  /* 機器と線は設定・show の出力から作ったものだけ。画面で足す機能は置かない（動かす・ラベルを直すのは見た目だけ） */
+}
+function legendBox() {
+  const s = h("section"); s.append(h("h3", {}, "凡例"));
+  const box = h("div", { class: "legend" });
+  const item = (draw1, label) => { const r = h("div", { class: "row" }); const sv = document.createElementNS(NS, "svg"); sv.setAttribute("width", "48"); sv.setAttribute("height", "30"); sv.setAttribute("viewBox", "0 0 48 30"); draw1(sv); r.append(sv, h("span", {}, label)); box.append(r); };
+  if (view === "service") {
+    item((sv) => el("rect", { x: 4, y: 6, width: 40, height: 18, class: "n-l3", rx: 2 }, sv), "VIP（仮想サーバー）");
+    item((sv) => el("rect", { x: 4, y: 6, width: 40, height: 18, class: "n-grp", rx: 8 }, sv), "NAT・プール・メンバー");
+    item((sv) => el("path", { d: "M4,15 H44", class: "link dashed", "stroke-width": 1.6 }, sv), "設定上のつながり");
+  } else {
+    for (const r of ["edge", "firewall", "core", "lb", "access"]) {
+      if (view === "logical" && r === "access") continue;
+      item((sv) => {
+        const role = P.ROLES[r], cls = "r-" + r, b = { x: 6, y: 3, w: 36, h: 24, cx: 24, cy: 15 };
+        if (view === "logical") { if (icon === "symbol") symbol(sv, role.sym, b, cls); else shapeOf(sv, role.shape, b, cls); }
+        else { el("rect", { x: 2, y: 4, width: 44, height: 22, rx: 4, class: "shape " + cls }, sv); if (icon === "symbol") symbol(sv, role.sym, { x: 5, y: 7, w: 22, h: 16, cx: 16, cy: 15 }, "", "t-l3"); }
+      }, P.ROLES[r].label);
+    }
+    item((sv) => el("rect", { x: 4, y: 6, width: 40, height: 18, class: "n-grp", rx: 6 }, sv), "サーバー群（名前の型でまとめる）");
+    if (view === "physical") {
+      for (const [w, t] of [[1.5, "1G"], [2.6, "10G"], [5, "100G"]]) item((sv) => el("path", { d: "M4,15 H44", class: "link", "stroke-width": w }, sv), t);
+      item((sv) => { el("path", { d: "M14,2 V12 M34,2 V12", class: "link", "stroke-width": 1.4 }, sv); el("rect", { x: 5, y: 12, width: 38, height: 14, rx: 3, class: "lag" }, sv); }, "LAG（メンバーのポートを枠で囲む）");
+    } else item((sv) => el("rect", { x: 4, y: 10, width: 40, height: 10, style: "fill:var(--bar)" }, sv), "L3 セグメント");
+  }
+  s.append(box); return s;
+}
+function renderNode(id) {
+  const n = state.nodes[id] || P.SVC_NODES.find((x) => x.id === id);
+  const s = h("section");
+  s.append(h("h2", {}, escH(n.label || n.id)));
+  if (n.kind === "device") {
+    const kv = h("dl", { class: "kv" });
+    const add = (k, v) => { kv.append(h("dt", {}, k), h("dd", {}, v)); };
+    add("役割", escH(P.ROLES[n.role].label));
+    add("役割の根拠", `<span class="infer">${n.added ? "画面で手入力" : "設定から: " + escH(n.reason)}</span>`);
+    add("ベンダー", escH(n.vendor)); add("機種", escH(n.model)); add("OS", escH(n.os));
+    if (n.added) add("状態", '<span class="tag added">手で追加 · 未確認</span>');
+    s.append(kv); panel.append(s);
+    const edit = h("section"); edit.append(h("h3", {}, "編集"));
+    const f = (label, key, opts) => {
+      const row = h("div", { class: "fieldrow" }), idf = "f-" + key;
+      row.append(h("label", { for: idf }, label));
+      let input;
+      if (opts) { input = h("select", { id: idf }); for (const [v, t] of opts) { const o = h("option", { value: v }, escH(t)); if (n[key] === v) o.selected = true; input.append(o); } }
+      else input = h("input", { id: idf, value: n[key] || "" });
+      input.addEventListener("change", () => { n[key] = input.value; draw(); renderPanel(); });
+      row.append(input); edit.append(row);
+    };
+    if (n.added) f("ホスト名", "label");
+    f("役割", "role", ["edge", "firewall", "core", "lb", "access"].map((r) => [r, P.ROLES[r].label]));
+    f("ベンダー", "vendor", [["Juniper", "Juniper"], ["Cisco", "Cisco"], ["F5", "F5"]]);
+    f("機種", "model");
+    const acts = h("div", { class: "actions", style: "margin-top:8px" });
+    const del = h("button", { class: "btn" }, "この機器を消す"); del.onclick = () => removeNode(id); acts.append(del);
+    edit.append(acts); edit.append(h("p", { class: "infer", style: "margin:6px 0 0" }, "PoC では画面の中だけが変わる。元の出力・台帳には書き戻さない。"));
+    panel.append(edit);
+    const ports = state.links.filter((l) => l.a === id || l.b === id).map((l) => l.a === id ? [l.pa, l.lagA, l.b, l.pb, l.speed] : [l.pb, l.lagB, l.a, l.pa, l.speed]).sort((p, q) => p[0].localeCompare(q[0], "en", { numeric: true }));
+    if (ports.length) {
+      const t = h("section"); t.append(h("h3", {}, "ポート"));
+      const tb = h("table"); tb.append(h("tr", {}, "<th>ポート</th><th>LAG</th><th>相手</th><th>速度</th>"));
+      for (const [p, lag, o, op, sp] of ports) tb.append(h("tr", {}, `<td class="mono">${escH(p)}</td><td class="mono">${escH(lag || "")}</td><td class="mono">${escH(o)} ${escH(op)}</td><td class="mono">${P.SPEED_LABEL[sp] || "?"}</td>`));
+      t.append(tb); panel.append(t);
+    }
+    const ifs = Object.entries(n.ifs || {});
+    if (ifs.length) {
+      const t = h("section"); t.append(h("h3", {}, "L3 インターフェース"));
+      const tb = h("table"); for (const [k, v] of ifs) tb.append(h("tr", {}, `<td class="mono">${escH(k)}</td><td class="mono">${escH(v)}</td>`));
+      t.append(tb); panel.append(t);
+    }
+  } else {
+    s.append(h("p", { class: "mono", style: "margin:4px 0" }, escH(n.sub || "")));
+    if (n.members) s.append(h("p", { class: "infer" }, "メンバー: " + escH(n.members) + "（LLDP の相手の名前を、末尾の番号を除いた型でまとめた）"));
+    if (n.kind === "external") s.append(h("p", { class: "infer" }, "推論: エッジの BGP の外部の隣接と、その IP を含むインターフェースから線を引いた。"));
+    panel.append(s);
+  }
+}
+function renderLink(id) {
+  const l = state.links.find((x) => x.id === id); if (!l) return;
+  const s = h("section"); s.append(h("h2", {}, "線"));
+  const kv = h("dl", { class: "kv" });
+  const add = (k, v) => kv.append(h("dt", {}, k), h("dd", {}, v));
+  add("端 A", `<span class="mono">${escH(l.a)} ${escH(l.pa)}${l.lagA ? " (" + escH(l.lagA) + ")" : ""}</span>`);
+  add("端 B", `<span class="mono">${escH(l.b)} ${escH(l.pb)}${l.lagB ? " (" + escH(l.lagB) + ")" : ""}</span>`);
+  add("速度", P.SPEED_LABEL[l.speed] || "不明");
+  add("出どころ", `${escH(P.SRC[l.src])}${l.src === "lldp1" ? ' <span class="tag warn">片側だけ</span>' : ""}`);
+  if (l.note) add("用途", escH(l.note));
+  s.append(kv); panel.append(s);
+  if (l.src === "manual") {
+    const e = h("section"); e.append(h("h3", {}, "編集"));
+    for (const [label, key] of [["端 A のポート", "pa"], ["端 B のポート", "pb"]]) {
+      const row = h("div", { class: "fieldrow" }); const inp = h("input", { id: "f-" + key, value: l[key] });
+      inp.addEventListener("change", () => { l[key] = inp.value; draw(); renderPanel(); }); row.append(h("label", { for: "f-" + key }, label), inp); e.append(row);
+    }
+    const row = h("div", { class: "fieldrow" }), sp = h("select", { id: "f-speed" });
+    for (const v of [1000, 10000, 25000, 40000, 100000]) { const o = h("option", { value: v }, P.SPEED_LABEL[v]); if (l.speed === v) o.selected = true; sp.append(o); }
+    sp.addEventListener("change", () => { l.speed = Number(sp.value); draw(); });
+    row.append(h("label", { for: "f-speed" }, "速度"), sp); e.append(row);
+    panel.append(e);
+  }
+  const acts = h("div", { class: "actions" }); const del = h("button", { class: "btn" }, "この線を消す");
+  del.onclick = () => { state.links = state.links.filter((x) => x.id !== id); sel = null; draw(); renderPanel(); };
+  acts.append(del); panel.append(acts);
+}
+function renderFindings() {
+  const s = h("section"); s.append(h("h2", {}, "検査（実機の出力・台帳・図の食い違い）"));
+  s.append(h("p", { class: "infer", style: "margin:6px 0 10px" }, "PoC では見本の 3 件を手で置いた。本番は解析の結果から出す。行を押すと該当の場所へ移る。"));
+  for (const f of P.FINDINGS) {
+    const b = h("button", { class: "find" }, `<span><span class="tag ${f.sev}">${f.sev === "warn" ? "要確認" : "参考"}</span> <span class="mono">${f.code}</span></span><span>${escH(f.msg)}</span>`);
+    b.onclick = () => { switchView(f.view || "physical"); select({ type: "node", id: f.subject }); };
+    s.append(b);
+  }
+  panel.append(s);
+  svg.textContent = ""; const g = el("g", {}, svg); svg.setAttribute("viewBox", "0 0 600 300");
+  text(g, 300, 150, "検査の一覧は右の欄。行を押すと図に移る。", "note");
+}
+function addDevice(role) {
+  state.seq += 1;
+  const id = "new-device-" + state.seq, v = vb.physical;
+  state.nodes[id] = { id, label: "new-" + role + "-" + state.seq, role, vendor: "Cisco", model: "", os: "", kind: "device", added: true, ifs: {} };
+  state.pos.physical[id] = [Math.round(v[0] + v[2] / 2), Math.round(v[1] + v[3] / 2)];
+  select({ type: "node", id });
+}
+function removeNode(id) {
+  delete state.nodes[id]; for (const k of Object.keys(state.pos)) delete state.pos[k][id];
+  state.links = state.links.filter((l) => l.a !== id && l.b !== id); sel = null; draw(); renderPanel();
+}
+function switchView(v) {
+  view = v; sel = null; linkFrom = null;
+  for (const b of document.querySelectorAll("#views button")) b.setAttribute("aria-pressed", String(b.dataset.view === v));
+  draw(); renderPanel();
+}
+document.querySelectorAll("#views button").forEach((b) => b.onclick = () => switchView(b.dataset.view));
+document.querySelectorAll("#icons button").forEach((b) => b.onclick = () => { icon = b.dataset.icon; keep("icon", icon); syncIcon(); draw(); renderPanel(); });
+document.querySelectorAll("#modes button").forEach((b) => b.onclick = () => { if (b.dataset.mode === "link" && view !== "physical") switchView("physical"); setMode(b.dataset.mode); });
+function syncIcon() { for (const b of document.querySelectorAll("#icons button")) b.setAttribute("aria-pressed", String(b.dataset.icon === icon)); }
+$("#q").addEventListener("input", (e) => { query = e.target.value; draw(); });
+$("#reset").onclick = () => { const fresh = P.initialState(); state.pos = Object.assign(fresh.pos, Object.fromEntries(Object.entries(state.pos).map(([k, v]) => [k, Object.assign({}, fresh.pos[k], Object.fromEntries(Object.entries(v).filter(([id]) => !fresh.pos[k][id])))]))); vb[view] = null; draw(); };
+$("#fcount").textContent = P.FINDINGS.length;
+
+/* ---- 書き出し ---- */
+const dlg = $("#dlg");
+$("#export").onclick = () => { $("#xml").value = P.exportDrawio(state, icon); $("#copied").textContent = ""; dlg.showModal(); };
+$("#close").onclick = () => dlg.close();
+async function copy(textValue, label) {
+  $("#xml").value = textValue;
+  try { await navigator.clipboard.writeText(textValue); $("#copied").textContent = label + "をコピーした"; }
+  catch (e) { $("#xml").select(); $("#copied").textContent = "コピーできないので、選んだ文字を Ctrl+C / ⌘C で"; }
+}
+$("#copyAll").onclick = () => copy(P.exportDrawio(state, icon), "3 ページ分");
+$("#copyPage").onclick = () => copy(P.exportPage(state, view === "findings" ? "physical" : view, icon), "このページ");
+$("#save").onclick = () => {
+  const blob = new Blob([P.exportDrawio(state, icon)], { type: "application/xml" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "webco.drawio"; a.click();
+  $("#copied").textContent = "保存されないときは、この表示先がファイルの保存を止めている。コピーを使う";
+};
+syncIcon(); draw(); renderPanel();
+})();
+</script>

@@ -1,0 +1,19 @@
+{
+  "name": "netdiagram-poc",
+  "private": true,
+  "type": "module",
+  "description": "PoC の検査用（ブラウザの図の core を node で動かす）",
+  "scripts": {
+    "format": "prettier --write \"aws/**/*.{js,mjs}\" \"explorer-rf/**/*.{js,mjs}\" gen_drawio.mjs",
+    "format:check": "prettier --check \"aws/**/*.{js,mjs}\" \"explorer-rf/**/*.{js,mjs}\" gen_drawio.mjs"
+  },
+  "devDependencies": {
+    "@xyflow/react": "12.3.6",
+    "elkjs": "0.9.3",
+    "htm": "3.1.1",
+    "prettier": "3.6.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "typescript": "5.9.3"
+  }
+}
