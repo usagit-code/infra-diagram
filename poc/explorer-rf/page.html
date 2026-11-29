@@ -1,0 +1,322 @@
+<title>netdiagram Explorer RF</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__RF_CSS__*/
+</style>
+<style>
+/* 見出し: h1 は題（netdiagram）、h2 は左右の欄の節（粒度・凡例・差分）と詳細の対象、h3 は詳細の中の節（DS-NAV-015）。
+   画面: 上に見出し・スナップショット・ビューのタブ・検索。左に粒度・フィルター・配置の操作・凡例、中央に図（React Flow + ELK）、右に詳細。狭い画面では縦に積む */
+:root {
+  --bg: #e8eced; --surface: #ffffff; --raised: #f6f8f8; --fg: #13202a; --muted: #566874; --line: #d2dadf; --line-strong: #a9b6be;
+  --canvas: #f2f5f6; --dots: #c9d3d8; --accent: #0f766e; --accent-soft: #d5ecea; --accent-fg: #ffffff;
+  --sp-1g: #77858f; --sp-10g: #2f6fd0; --sp-25g: #3f7f3a; --sp-40g: #7c3aed; --sp-100g: #c2185b;
+  --edge: #5d6d78; --edge-logic: #6a4fb0; --edge-hl: #0f766e; --path: #c2410c; --port: #ffffff; --port-line: #33434e;
+  --r-isp: #66737e; --r-edge: #0e7490; --r-firewall: #b4492f; --r-core: #3f4f9e; --r-lb: #a16207; --r-access: #52606d; --r-server: #4d7c55; --r-unknown: #8a7f72;
+  --k-vlan: #6a4fb0; --k-subnet: #2f6b4f; --k-zone: #b4492f; --k-policy: #8f3b25; --k-nat: #7a5a12; --k-vs: #a16207; --k-pool: #8a5a0a; --k-member: #4d7c55; --k-client: #66737e; --k-ha: #3f4f9e;
+  --ok: #2f7d4f; --warn: #a15c07; --bad: #b42318; --added: #1d6f42; --removed: #8b97a0; --changed: #9a3412;
+  --sans: "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b1114; --surface: #121b20; --raised: #17222a; --fg: #e1e9ed; --muted: #8d9fab; --line: #24323b; --line-strong: #3a4a55;
+  --canvas: #0d1418; --dots: #22303a; --accent: #2dd4bf; --accent-soft: #0f2e2b; --accent-fg: #052522;
+  --sp-1g: #7d8b96; --sp-10g: #6ea8ff; --sp-25g: #6fbf5f; --sp-40g: #7c4dff; --sp-100g: #f06292;
+  --edge: #8899a5; --edge-logic: #a99bf0; --edge-hl: #2dd4bf; --path: #fb923c; --port: #0d1418; --port-line: #b9c7d0;
+  --r-isp: #6f7d89; --r-edge: #13839f; --r-firewall: #c4553a; --r-core: #4f60b8; --r-lb: #b07414; --r-access: #5f6f7c; --r-server: #4f8a5b; --r-unknown: #9a9083;
+  --k-vlan: #7b62c4; --k-subnet: #377a5b; --k-zone: #c4553a; --k-policy: #a5492f; --k-nat: #8d6a17; --k-vs: #b07414; --k-pool: #9c6a10; --k-member: #4f8a5b; --k-client: #6f7d89; --k-ha: #4f60b8;
+  --ok: #5cc48a; --warn: #f0a24a; --bad: #f2786b; --added: #4ade80; --removed: #5c6a74; --changed: #fb923c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0b1114; --surface: #121b20; --raised: #17222a; --fg: #e1e9ed; --muted: #8d9fab; --line: #24323b; --line-strong: #3a4a55;
+  --canvas: #0d1418; --dots: #22303a; --accent: #2dd4bf; --accent-soft: #0f2e2b; --accent-fg: #052522;
+  --sp-1g: #7d8b96; --sp-10g: #6ea8ff; --sp-25g: #6fbf5f; --sp-40g: #7c4dff; --sp-100g: #f06292;
+  --edge: #8899a5; --edge-logic: #a99bf0; --edge-hl: #2dd4bf; --path: #fb923c; --port: #0d1418; --port-line: #b9c7d0;
+  --r-isp: #6f7d89; --r-edge: #13839f; --r-firewall: #c4553a; --r-core: #4f60b8; --r-lb: #b07414; --r-access: #5f6f7c; --r-server: #4f8a5b; --r-unknown: #9a9083;
+  --k-vlan: #7b62c4; --k-subnet: #377a5b; --k-zone: #c4553a; --k-policy: #a5492f; --k-nat: #8d6a17; --k-vs: #b07414; --k-pool: #9c6a10; --k-member: #4f8a5b; --k-client: #6f7d89; --k-ha: #4f60b8;
+  --ok: #5cc48a; --warn: #f0a24a; --bad: #f2786b; --added: #4ade80; --removed: #5c6a74; --changed: #fb923c; color-scheme: dark }
+html, body, #root { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 13px; }
+.mono { font-family: var(--mono); }
+.small { font-size: 11.5px; }
+.muted { color: var(--muted); }
+.app { height: 100%; box-sizing: border-box; display: grid; grid-template-columns: 236px minmax(0, 1fr) 372px; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.brand { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; letter-spacing: .01em; }
+.brand .sub { font-weight: 400; color: var(--muted); }
+.brand .logo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--r-core); color: #fff; }
+.snap { display: flex; align-items: center; gap: 6px; }
+.lbl { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+select, input[type="search"] { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; }
+.tabs { display: flex; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 3px; flex-wrap: wrap; }
+.tabs button { font: inherit; border: 0; background: none; color: var(--fg); padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+.tabs button.on { background: var(--accent); color: var(--accent-fg); font-weight: 500; }
+.tabs button:focus-visible, .btn:focus-visible, .chip:focus-visible, .seg button:focus-visible, .elabel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search { position: relative; margin-left: auto; min-width: 0; flex: 0 1 360px; display: flex; align-items: center; gap: 6px; }
+.search input { flex: 1; min-width: 0; box-sizing: border-box; }
+.results { position: absolute; z-index: 30; right: 0; left: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .15); }
+.results button { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; font: inherit; color: var(--fg); background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.results button:hover, .results button:focus-visible { background: var(--accent-soft); }
+.rk { font-size: 10.5px; color: var(--muted); min-width: 84px; }
+
+aside { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+aside section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+aside section > h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+.hint { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { flex: 1; font: inherit; font-size: 12px; border: 0; background: var(--surface); color: var(--fg); padding: 6px 4px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--fg); font-weight: 700; }
+.ck { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 4px 10px; border-radius: 999px; cursor: pointer; text-align: left; }
+.chip.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 500; }
+.btns { display: flex; flex-direction: column; gap: 6px; }
+.btns .row { display: flex; gap: 6px; }
+.btn { font: inherit; font-size: 12.5px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--fg); padding: 6px 10px; border-radius: 7px; cursor: pointer; text-align: left; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.sm { flex: 1; text-align: center; }
+.btn.ghost { background: none; }
+.legend svg { display: block; max-width: 100%; }
+.legend text { font-size: 10.5px; fill: var(--fg); font-family: var(--sans); }
+.lg { stroke: var(--edge); stroke-width: 2.2; }
+.lg.dotted { stroke-dasharray: 2 5; } .lg.dashed { stroke: var(--edge); stroke-dasharray: 8 6; stroke-width: 1.8; } .lg.dashed.accent { stroke: var(--edge-logic); }
+.lg.dbl-o { stroke: var(--edge); stroke-width: 6; } .lg.dbl-i { stroke: var(--surface); stroke-width: 2.2; }
+.lg-arrow { fill: var(--edge); } .lg-port { fill: var(--port); stroke: var(--port-line); stroke-width: 1.2; }
+
+.canvas { position: relative; min-height: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--canvas); }
+.canvas .react-flow { --xy-background-pattern-dots-color-default: var(--dots); background: var(--canvas); }
+.canvas .react-flow__controls { box-shadow: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.canvas .react-flow__controls-button { background: var(--surface); color: var(--fg); border-bottom-color: var(--line); fill: var(--fg); }
+.canvas .react-flow__controls-button svg { fill: var(--fg); }
+.canvas .react-flow__minimap { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.canvas .react-flow__minimap-mask { fill: var(--bg); fill-opacity: .55; }
+.react-flow__attribution { background: transparent; } .react-flow__attribution a { color: var(--muted); }
+.mm { fill: var(--line-strong); }
+.mm.r-isp { fill: var(--r-isp); } .mm.r-edge { fill: var(--r-edge); } .mm.r-firewall { fill: var(--r-firewall); } .mm.r-core { fill: var(--r-core); } .mm.r-lb { fill: var(--r-lb); } .mm.r-access { fill: var(--r-access); } .mm.r-server { fill: var(--r-server); }
+.meta { position: absolute; left: 12px; top: 10px; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--canvas) 85%, transparent); padding: 2px 6px; border-radius: 5px; pointer-events: none; }
+.banner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: min(620px, 80%); font-size: 12px; background: var(--surface); border: 1px solid var(--warn); border-left-width: 4px; padding: 6px 10px; border-radius: 7px; }
+.pathbox { position: absolute; left: 12px; right: 12px; top: 40px; background: var(--surface); border: 1px solid var(--path); border-radius: 9px; padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+.pathbox .chip { font-family: var(--mono); font-size: 11px; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); z-index: 5; pointer-events: none; }
+.loading.bad { color: var(--bad); }
+
+/* ノード */
+.card { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / .04); transition: opacity .15s, box-shadow .15s; --role: var(--r-access); border-left: 4px solid var(--role); }
+.card .ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--role); color: #fff; }
+.card .txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.card .t { font-family: var(--mono); font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .s { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 「＋ 詳細」「内 n」「固定」は題名の右（カードの中、上下のポートのラベルの帯の内側）。角に浮かせると上辺のポートと重なる */
+.card .badges { flex: none; margin-left: auto; align-self: center; display: flex; align-items: center; gap: 4px; }
+.card .badges:empty { display: none; }
+/* 外部（ISP）向けのポート: 線は無いので、口を点線の枠にし、ラベルを「→ ISP-A」と書く */
+.react-flow__handle.port.ext { border-style: dashed; background: transparent; }
+.plabel.ext { color: var(--fg); }
+.tbl tr.extrow td { background: color-mix(in srgb, var(--raised) 60%, transparent); }
+.card .badges > span { font-size: 10px; line-height: 1; padding: 3px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line-strong); white-space: nowrap; }
+.card .vendor, .insp .vendor { font-weight: 500; letter-spacing: .02em; }
+.card .pbadge { border-style: dashed !important; }
+.r-isp { --role: var(--r-isp); } .r-edge { --role: var(--r-edge); } .r-firewall { --role: var(--r-firewall); } .r-core { --role: var(--r-core); } .r-lb { --role: var(--r-lb); }
+.r-access { --role: var(--r-access); } .r-server { --role: var(--r-server); } .r-unknown { --role: var(--r-unknown); }
+.r-vlan { --role: var(--k-vlan); } .r-subnet { --role: var(--k-subnet); } .r-zone { --role: var(--k-zone); } .r-policy { --role: var(--k-policy); } .r-nat { --role: var(--k-nat); }
+.r-virtual-server { --role: var(--k-vs); } .r-pool { --role: var(--k-pool); } .r-pool-member { --role: var(--k-member); } .r-client { --role: var(--k-client); }
+.card.ext { border-style: dashed; border-left-style: solid; }
+.card.unk { border-style: dashed; border-color: var(--r-unknown); }
+.card.k-mesh { border-radius: 23px; border-style: solid; border-width: 2px; background: var(--surface-2, var(--surface)); justify-content: center; }
+.card.k-mesh .ico { width: 26px; height: 26px; background: var(--line-strong); color: var(--fg); }
+.card.k-container { border-width: 2px; border-style: double; border-color: var(--line-strong); }
+.card.k-layer { box-shadow: 4px 4px 0 -1px var(--surface), 4px 4px 0 0 var(--line-strong), 8px 8px 0 -1px var(--surface), 8px 8px 0 0 var(--line-strong); }
+.lg-mesh { fill: none; stroke: var(--line-strong); stroke-width: 2; }
+.notice-float { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 6; max-width: min(640px, calc(100% - 32px)); display: flex; gap: 10px; align-items: center;
+  background: var(--surface); border: 1px solid var(--warn); border-radius: 8px; padding: 8px 12px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+.card.k-group, .card.k-member-group { box-shadow: 4px 4px 0 -1px var(--surface), 4px 4px 0 0 var(--line-strong); }
+.card.sel { box-shadow: 0 0 0 2px var(--accent); }
+.card.onpath { box-shadow: 0 0 0 2px var(--path); }
+.card.dim { opacity: .38; }
+.card.flash { animation: flash 1.4s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 6px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.card.diff-added { outline: 2px solid var(--added); outline-offset: 3px; }
+.card.diff-removed { opacity: .5; border-style: dashed; }
+.card.diff-changed { outline: 2px dashed var(--changed); outline-offset: 3px; }
+.dbadge.d-added { border-color: var(--added) !important; color: var(--added); } .dbadge.d-removed { color: var(--muted); } .dbadge.d-changed { border-color: var(--changed) !important; color: var(--changed); }
+.react-flow__handle.port { box-sizing: border-box; min-width: 0; min-height: 0; border-radius: 1px; background: var(--port); border: 1.2px solid var(--port-line); }
+.plabel { position: absolute; font-family: var(--mono); font-size: 10px; color: var(--muted); white-space: nowrap; pointer-events: none; line-height: 1.1; }
+.plabel .pip { display: none; margin-left: 4px; color: var(--fg); }
+/* 拡大したときの IP は、ほかの文字とカードの外にはみ出さないものだけ出す（fitPips が .fit を付ける）。ホスト名は消さない */
+.lod-near .plabel .pip.fit { display: inline; }
+.lod-far .plabel, .lod-far .elabel, .lod-far .card .s { display: none; }
+/* まとめたノードの「＋ 詳細」と、開いたまとまりの枠 */
+.card .xbtn { font: inherit; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 8px; border-radius: 999px; border: 1.5px solid var(--accent) !important; background: var(--surface); color: var(--accent); cursor: pointer; }
+.card .xbtn:hover { background: var(--accent); color: var(--accent-fg); }
+.card .xbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.react-flow__node.frame-node { pointer-events: none !important; }
+.frame { box-sizing: border-box; width: 100%; height: 100%; border: 1.5px dashed var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+.react-flow__node.frame-head-node { pointer-events: none !important; }
+.vlist { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.vlist-d { display: flex; flex-direction: column; gap: 2px; }
+.vlist-d .vcount { font-size: 11px; color: var(--muted); }
+.vlist-d .vrow { font-size: 12px; line-height: 1.5; border-left: 2px solid var(--line-strong); padding-left: 8px; }
+.fh { pointer-events: auto; padding: 4px 10px; display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; }
+.fh b { font-family: var(--mono); font-weight: 600; }
+.fh .muted { color: var(--muted); }
+.fh button { font: inherit; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; }
+.fh button:hover { background: var(--accent); color: var(--accent-fg); }
+/* 図の右上の道具バー: 戻す・やり直す / 整え直す・固定 / 設定。グループの間に区切り */
+.canvas-bar { position: absolute; right: 12px; top: 10px; z-index: 5; display: flex; align-items: center; gap: 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; padding: 3px; box-shadow: 0 2px 6px rgb(0 0 0 / .12); }
+.canvas-bar .grp { display: flex; align-items: center; gap: 2px; padding: 0 4px; }
+.canvas-bar .grp + .grp { border-left: 1px solid var(--line); }
+.canvas-bar button { font: inherit; font-size: 12px; color: var(--fg); background: transparent; border: 0; border-radius: 7px; cursor: pointer; min-height: 28px; }
+.canvas-bar .ibtn { min-width: 30px; font-size: 17px; font-weight: 600; line-height: 1; }
+.canvas-bar .tbtn { padding: 0 10px; }
+.canvas-bar button:hover:not(:disabled) { background: var(--accent-soft); }
+.canvas-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.canvas-bar button:disabled { color: var(--muted); opacity: .45; cursor: default; }
+.canvas-bar .pinchip { font-size: 11px; color: var(--accent); padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); }
+.howto { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin: 0; font-size: 12px; }
+.howto dt { font-weight: 600; white-space: nowrap; }
+.howto dd { margin: 0; color: var(--muted); }
+.howto.lv { margin-top: 10px; font-size: 11.5px; }
+.howto.lv dt { color: var(--muted); font-weight: 500; }
+.howto.lv dt.on { color: var(--accent); font-weight: 700; }
+.howto.lv dt.on + dd { color: var(--fg); }
+.canvas-tools { position: absolute; left: 12px; top: 34px; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 24px); }
+.canvas-tools .btn { box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.hagroup { box-sizing: border-box; border: 1.5px dashed var(--line-strong); border-radius: 14px; background: color-mix(in srgb, var(--surface) 55%, transparent); padding: 10px 14px; }
+.hg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hg-head .ico { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--k-ha); color: #fff; }
+.hg-note { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.chip-s { font-size: 10.5px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 7px; color: var(--fg); }
+
+/* 線 */
+.redge .react-flow__edge-path { stroke: var(--edge); }
+.redge.sp-1g .react-flow__edge-path { stroke: var(--sp-1g); } .redge.sp-10g .react-flow__edge-path { stroke: var(--sp-10g); }
+.redge.sp-25g .react-flow__edge-path { stroke: var(--sp-25g); } .redge.sp-40g .react-flow__edge-path { stroke: var(--sp-40g); }
+.redge.sp-100g .react-flow__edge-path { stroke: var(--sp-100g); }
+.card.cloud { border: none; background: transparent; box-shadow: none; justify-content: center; text-align: center; }
+.card.cloud .cloudbg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.card.cloud .cloudbg path { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.6px; stroke-dasharray: 5 3; }
+.card.cloud.sel, .card.cloud.onpath { box-shadow: none; } .card.cloud.sel .cloudbg path { stroke: var(--accent); stroke-width: 2.4px; stroke-dasharray: none; }
+.card.cloud .txt { position: relative; align-items: center; margin-top: 6px; }
+/* 帯域の見本: 図の線と同じ色・同じ太さで描く */
+.spd { display: inline-block; margin-right: 8px; vertical-align: middle; overflow: visible; }
+.spd line { stroke: var(--edge); stroke-linecap: butt; }
+.spd.sp-1g line { stroke: var(--sp-1g); } .spd.sp-10g line { stroke: var(--sp-10g); } .spd.sp-25g line { stroke: var(--sp-25g); } .spd.sp-40g line { stroke: var(--sp-40g); } .spd.sp-100g line { stroke: var(--sp-100g); }
+.speeds { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 5px; font-size: 12px; }
+.redge.s-dashed .react-flow__edge-path { stroke: var(--edge); }
+.redge.accent .react-flow__edge-path { stroke: var(--edge-logic); }
+.redge .dbl-outer { stroke: var(--edge); }
+.redge.s-double .react-flow__edge-path { stroke: var(--canvas); }
+.redge.hl .react-flow__edge-path, .redge.sel .react-flow__edge-path { stroke: var(--edge-hl); }
+.redge.hl .dbl-outer, .redge.sel .dbl-outer { stroke: var(--edge-hl); }
+.redge.onpath .react-flow__edge-path { stroke: var(--path); stroke-width: 3.2px !important; }
+.redge.dim { opacity: .22; }
+/* 強調した線: 背景色の縁取り（重なった幹線から浮かせる）の上に、太い橙の線。破線の種類（BGP など）は保つ */
+.redge.pick .pick-halo { stroke: var(--canvas); stroke-width: 11px; stroke-linecap: round; stroke-linejoin: round; }
+.redge.pick .react-flow__edge-path { stroke: var(--path) !important; stroke-width: 4.5px !important; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--path) 75%, transparent)); }
+.elabel.pick { border-color: var(--path) !important; color: var(--path); }
+.card.pickend { outline: 2px solid var(--path); outline-offset: 3px; }
+/* 集約の詳細: 上に数を大きく、表は行見出しを左に。メッシュはマトリクス（つながる組は色付き、無い組は —） */
+.lagbadge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+.lagbadge.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.aggsum { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 10px; }
+.aggsum div { display: flex; align-items: baseline; gap: 4px; }
+.aggsum b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.aggsum span { color: var(--muted); font-size: 12px; }
+.tbl th[scope="row"] { white-space: nowrap; font-weight: 500; color: var(--fg); text-align: left; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+.mx-wrap { overflow-x: auto; }
+.tbl.mx td, .tbl.mx thead th { text-align: center; white-space: nowrap; }
+.tbl.mx td.on { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.tbl.mx td.off { color: var(--muted); }
+.insp .btn { margin-top: 10px; }
+/* 線の端の機器: その線のポートだけ橙で強め、ほかのポートは薄くする */
+.card.pickend .poff { opacity: .28; }
+.card.pickend .plabel.pon { color: var(--path); font-weight: 700; }
+.card.pickend .react-flow__handle.port.pon { background: var(--path); border-color: var(--path); }
+.tbl tr.pickable { cursor: pointer; }
+.tbl tr.pickable:hover td { background: var(--accent-soft); }
+.tbl tr.pickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tbl tr.pickable.on td { background: color-mix(in srgb, var(--path) 22%, transparent); }
+.tbl tr.pickable.on td:first-child { box-shadow: inset 3px 0 0 var(--path); }
+.tbl tr.nodrawn td { color: var(--muted); }
+.redge.diff-added .react-flow__edge-path { stroke: var(--added); }
+.redge.diff-removed { opacity: .45; } .redge.diff-removed .react-flow__edge-path { stroke-dasharray: 4 4 !important; }
+.redge.diff-changed .react-flow__edge-path { stroke: var(--changed); }
+.react-flow__edge.selected .react-flow__edge-path { stroke: var(--edge-hl); }
+.react-flow__arrowhead polyline, .react-flow__arrowhead path { stroke: var(--edge) !important; fill: var(--edge) !important; }
+.elabel { position: absolute; pointer-events: all; font: 500 10.5px/1 var(--mono); color: var(--fg); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 5px; padding: 3px 6px; cursor: pointer; white-space: nowrap; }
+.elabel.s-dashed, .elabel.accent { border-color: var(--edge-logic); }
+.elabel.s-dotted { border-style: dashed; }
+.elabel.hl, .elabel.sel { border-color: var(--edge-hl); background: var(--accent-soft); }
+.elabel.onpath { border-color: var(--path); }
+.elabel.dim { opacity: .3; }
+.elabel.diff-added { border-color: var(--added); color: var(--added); } .elabel.diff-changed { border-color: var(--changed); color: var(--changed); }
+
+/* 引き出し */
+.app.no-right { grid-template-columns: 236px minmax(0, 1fr); }
+.right-head { display: flex; justify-content: flex-end; }
+.tbl .pf { font-size: 11.5px; color: var(--muted); margin-top: 2px; } .tbl td { vertical-align: top; }
+.right .right-head .btn { flex: none; width: auto; margin-top: 0; }
+.right section.insp { flex: 1 1 auto; min-height: 220px; overflow: auto; }
+.insp-empty p { margin: 0 0 8px; }
+.hints { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.insp-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.insp-head .kind { font-size: 11px; color: var(--muted); letter-spacing: .05em; }
+.insp-head h2 { margin: 0; font-size: 16px; font-weight: 600; text-wrap: balance; word-break: break-all; }
+.insp-head .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.insp h3 { font-size: 11.5px; letter-spacing: .05em; color: var(--muted); font-weight: 500; margin: 14px 0 6px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 12.5px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tbl th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 4px 4px; }
+.tbl td { border-bottom: 1px solid var(--line); padding: 4px 4px; vertical-align: top; }
+.rels { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.6; }
+.kind-s { font-size: 10.5px; color: var(--muted); }
+.ev { display: inline-block; font-size: 10.5px; line-height: 1; padding: 3px 6px; border-radius: 999px; border: 1px solid var(--line-strong); }
+.ev-observed { background: var(--fg); color: var(--surface); border-color: var(--fg); }
+.ev-configured { border-style: solid; }
+.ev-inferred { border-style: dashed; }
+.ev-unknown { border-style: dotted; color: var(--muted); }
+.vendor { font-size: 10.5px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 7px; }
+.notice { font-size: 12px; border-left: 3px solid var(--warn); padding: 4px 8px; margin: 6px 0 10px; background: var(--raised); }
+.diffbox { border-left: 3px solid var(--changed); padding: 2px 8px; margin: 10px 0; font-size: 12px; } .diffbox ul { margin: 4px 0; padding-left: 16px; }
+.right .btn { margin-top: 10px; }
+.modal { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .35); display: grid; place-items: center; padding: 16px; }
+.dialog { width: min(640px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.dialog h2 { margin: 0; font-size: 15px; }
+.dialog textarea { font: 12px/1.45 var(--mono); color: var(--fg); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; width: 100%; box-sizing: border-box; }
+.dialog .row { display: flex; gap: 8px; }
+
+@media (max-width: 1100px) { .app, .app.no-right { grid-template-columns: 210px minmax(0, 1fr); } .right { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } }
+@media (max-width: 760px) {
+  html, body, #root { height: auto; }
+  .app { display: flex; flex-direction: column; height: auto; }
+  .canvas { height: 68vh; }
+  .left { order: 3; } .right { order: 4; display: flex; }
+  .search { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .card, .card.flash { transition: none; animation: none; } }
+</style>
+<div id="root"></div>
+<!-- ライブラリは build.py が poc/node_modules（package-lock.json で版を固定）から埋め込む。図は社外と通信しない -->
+<script>/*__VENDOR_REACT__*/</script>
+<script>/*__VENDOR_REACT_DOM__*/</script>
+<script>
+/* React Flow の UMD は react/jsx-runtime を大域の jsxRuntime として読む。React 18 の UMD には無いので createElement で代わりを置く */
+window.jsxRuntime = (function () {
+  const jsx = (type, props, key) => React.createElement(type, key === undefined ? props : Object.assign({}, props, { key }));
+  return { Fragment: React.Fragment, jsx, jsxs: jsx };
+})();
+</script>
+<script>/*__VENDOR_XYFLOW__*/</script>
+<script>/*__VENDOR_HTM__*/</script>
+<script>/*__VENDOR_ELK_API__*/</script>
+<!-- ELK の本体: 実行せずに文として持ち、Web Worker（Blob）か、使えなければ主のスレッドで動かす -->
+<script type="text/plain" id="elk-worker-src">/*__VENDOR_ELK_WORKER__*/</script>
+<script id="core">
+/*__CORE__*/
+</script>
+<script id="ui">
+/*__UI__*/
+</script>
