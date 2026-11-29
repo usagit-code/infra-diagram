@@ -1,0 +1,11 @@
+--------------------------------------------------------------------------------
+Port          Name               Status    Vlan      Duplex  Speed   Type
+--------------------------------------------------------------------------------
+Eth1/1        to-site1-tor-01    connected trunk     full    10G     10Gbase-SR
+Eth1/11       to-site1-lb-01     connected trunk     full    10G     10Gbase-SR
+Eth1/12       to-site1-lb-02     connected trunk     full    10G     10Gbase-SR
+Eth1/2        to-site1-tor-02    connected trunk     full    10G     10Gbase-SR
+Eth1/49       to-site1-core-01   connected trunk     full    100G    QSFP-100G-SR4
+Eth1/50       to-site1-core-01   connected trunk     full    100G    QSFP-100G-SR4
+Eth1/51       to-site1-fw-01     connected routed    full    10G     10Gbase-SR
+Eth1/52       to-site1-fw-02     connected routed    full    10G     10Gbase-SR
