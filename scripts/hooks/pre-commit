@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# コミットの前に速い検査（ブラウザの確かめを除く）を打つ。有効にするのは 1 回だけ:
+#   git config core.hooksPath scripts/hooks
+# 急ぎで飛ばすなら git commit --no-verify（飛ばしたら、後で bash scripts/gate.sh を打つ）
+set -euo pipefail
+exec bash "$(git rev-parse --show-toplevel)/scripts/gate.sh" --fast
