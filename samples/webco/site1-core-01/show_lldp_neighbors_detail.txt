@@ -1,0 +1,105 @@
+Chassis id: 0050.5603.f601
+Port id: Te1/1/1
+Local Port id: Eth1/1
+Port Description: to site1-core-01
+System Name: site1-tor-01.example.net
+System Description: Cisco IOS XE Software
+Time remaining: 102 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: not advertised
+Management Address IPV6: not advertised
+Vlan ID: not advertised
+
+Chassis id: 0050.5603.6f01
+Port id: 1.1
+Local Port id: Eth1/11
+Port Description: to site1-core-01
+System Name: site1-lb-01.example.net
+System Description: BIG-IP
+Time remaining: 102 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: not advertised
+Management Address IPV6: not advertised
+Vlan ID: not advertised
+
+Chassis id: 0050.5603.7001
+Port id: 1.1
+Local Port id: Eth1/12
+Port Description: to site1-core-01
+System Name: site1-lb-02.example.net
+System Description: BIG-IP
+Time remaining: 102 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: not advertised
+Management Address IPV6: not advertised
+Vlan ID: not advertised
+
+Chassis id: 0050.5603.f701
+Port id: Te1/1/1
+Local Port id: Eth1/2
+Port Description: to site1-core-01
+System Name: site1-tor-02.example.net
+System Description: Cisco IOS XE Software
+Time remaining: 102 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: not advertised
+Management Address IPV6: not advertised
+Vlan ID: not advertised
+
+Chassis id: 0050.5604.4b01
+Port id: Eth1/49
+Local Port id: Eth1/49
+Port Description: to site1-core-01
+System Name: site1-core-02.example.net
+System Description: Cisco Nexus Operating System (NX-OS) Software
+Time remaining: 102 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: not advertised
+Management Address IPV6: not advertised
+Vlan ID: not advertised
+
+Chassis id: 0050.5604.4b01
+Port id: Eth1/50
+Local Port id: Eth1/50
+Port Description: to site1-core-01
+System Name: site1-core-02.example.net
+System Description: Cisco Nexus Operating System (NX-OS) Software
+Time remaining: 102 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: not advertised
+Management Address IPV6: not advertised
+Vlan ID: not advertised
+
+Chassis id: 0050.5603.7e01
+Port id: xe-0/0/3
+Local Port id: Eth1/51
+Port Description: to site1-core-01
+System Name: site1-fw-01.example.net
+System Description: Juniper Networks
+Time remaining: 102 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: not advertised
+Management Address IPV6: not advertised
+Vlan ID: not advertised
+
+Chassis id: 0050.5603.7f01
+Port id: xe-0/0/3
+Local Port id: Eth1/52
+Port Description: to site1-core-01
+System Name: site1-fw-02.example.net
+System Description: Juniper Networks
+Time remaining: 102 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: not advertised
+Management Address IPV6: not advertised
+Vlan ID: not advertised
+
+Total entries displayed: 8
