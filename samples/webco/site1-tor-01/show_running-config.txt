@@ -1,0 +1,203 @@
+Building configuration...
+
+version 17.9
+hostname site1-tor-01
+enable secret 9 S3cr3t-DO-NOT-LEAK
+snmp-server community S3cr3t-DO-NOT-LEAK RO
+!
+vlan 200
+ name web
+!
+vlan 210
+ name app
+!
+vlan 300
+ name db
+!
+interface Port-channel10
+ description uplink to core vPC
+ switchport mode trunk
+!
+interface GigabitEthernet1/0/1
+ description web-01 eth0
+ switchport mode access
+ switchport access vlan 200
+!
+interface GigabitEthernet1/0/2
+ description web-02 eth0
+ switchport mode access
+ switchport access vlan 200
+!
+interface GigabitEthernet1/0/3
+ description web-03 eth0
+ switchport mode access
+ switchport access vlan 200
+!
+interface GigabitEthernet1/0/4
+ description web-04 eth0
+ switchport mode access
+ switchport access vlan 200
+!
+interface GigabitEthernet1/0/5
+ description web-05 eth0
+ switchport mode access
+ switchport access vlan 200
+!
+interface GigabitEthernet1/0/6
+ description web-06 eth0
+ switchport mode access
+ switchport access vlan 200
+!
+interface GigabitEthernet1/0/7
+ description app-01 eth0
+ switchport mode access
+ switchport access vlan 210
+!
+interface GigabitEthernet1/0/8
+ description app-02 eth0
+ switchport mode access
+ switchport access vlan 210
+!
+interface GigabitEthernet1/0/9
+ description app-03 eth0
+ switchport mode access
+ switchport access vlan 210
+!
+interface GigabitEthernet1/0/10
+ description app-04 eth0
+ switchport mode access
+ switchport access vlan 210
+!
+interface GigabitEthernet1/0/11
+ description db-01 eth0
+ switchport mode access
+ switchport access vlan 300
+!
+interface GigabitEthernet1/0/12
+ description db-02 eth0
+ switchport mode access
+ switchport access vlan 300
+!
+interface GigabitEthernet1/0/13
+ shutdown
+!
+interface GigabitEthernet1/0/14
+ shutdown
+!
+interface GigabitEthernet1/0/15
+ shutdown
+!
+interface GigabitEthernet1/0/16
+ shutdown
+!
+interface GigabitEthernet1/0/17
+ shutdown
+!
+interface GigabitEthernet1/0/18
+ shutdown
+!
+interface GigabitEthernet1/0/19
+ shutdown
+!
+interface GigabitEthernet1/0/20
+ shutdown
+!
+interface GigabitEthernet1/0/21
+ shutdown
+!
+interface GigabitEthernet1/0/22
+ shutdown
+!
+interface GigabitEthernet1/0/23
+ shutdown
+!
+interface GigabitEthernet1/0/24
+ shutdown
+!
+interface GigabitEthernet1/0/25
+ shutdown
+!
+interface GigabitEthernet1/0/26
+ shutdown
+!
+interface GigabitEthernet1/0/27
+ shutdown
+!
+interface GigabitEthernet1/0/28
+ shutdown
+!
+interface GigabitEthernet1/0/29
+ shutdown
+!
+interface GigabitEthernet1/0/30
+ shutdown
+!
+interface GigabitEthernet1/0/31
+ shutdown
+!
+interface GigabitEthernet1/0/32
+ shutdown
+!
+interface GigabitEthernet1/0/33
+ shutdown
+!
+interface GigabitEthernet1/0/34
+ shutdown
+!
+interface GigabitEthernet1/0/35
+ shutdown
+!
+interface GigabitEthernet1/0/36
+ shutdown
+!
+interface GigabitEthernet1/0/37
+ shutdown
+!
+interface GigabitEthernet1/0/38
+ shutdown
+!
+interface GigabitEthernet1/0/39
+ shutdown
+!
+interface GigabitEthernet1/0/40
+ shutdown
+!
+interface GigabitEthernet1/0/41
+ shutdown
+!
+interface GigabitEthernet1/0/42
+ shutdown
+!
+interface GigabitEthernet1/0/43
+ shutdown
+!
+interface GigabitEthernet1/0/44
+ shutdown
+!
+interface GigabitEthernet1/0/45
+ shutdown
+!
+interface GigabitEthernet1/0/46
+ shutdown
+!
+interface GigabitEthernet1/0/47
+ shutdown
+!
+interface GigabitEthernet1/0/48
+ shutdown
+!
+interface TenGigabitEthernet1/1/1
+ description site1-core-01
+ switchport mode trunk
+ channel-group 10 mode active
+!
+interface TenGigabitEthernet1/1/2
+ description site1-core-02
+ switchport mode trunk
+ channel-group 10 mode active
+!
+interface Vlan1
+ no ip address
+ shutdown
+!
+end
