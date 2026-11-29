@@ -1,0 +1,169 @@
+#TMSH-VERSION: 17.1.1.3
+
+auth user admin {
+    encrypted-password S3cr3t-DO-NOT-LEAK
+    role admin
+}
+sys global-settings {
+    hostname site1-lb-02.example.net
+    gui-setup disabled
+}
+net trunk to_core {
+    interfaces {
+        1.1
+        1.2
+    }
+    lacp enabled
+}
+net vlan external {
+    interfaces {
+        to_core {
+            tagged
+        }
+    }
+    tag 110
+}
+net vlan internal {
+    interfaces {
+        to_core {
+            tagged
+        }
+    }
+    tag 200
+}
+net vlan app {
+    interfaces {
+        to_core {
+            tagged
+        }
+    }
+    tag 210
+}
+net vlan ha {
+    interfaces {
+        1.3 { }
+    }
+    tag 4093
+}
+net self external_self {
+    address 10.1.10.12/24
+    allow-service none
+    traffic-group traffic-group-local-only
+    vlan external
+}
+net self external_float {
+    address 10.1.10.10/24
+    floating enabled
+    traffic-group traffic-group-1
+    vlan external
+}
+net self internal_self {
+    address 10.2.0.12/24
+    allow-service none
+    traffic-group traffic-group-local-only
+    vlan internal
+}
+net self internal_float {
+    address 10.2.0.10/24
+    floating enabled
+    traffic-group traffic-group-1
+    vlan internal
+}
+net self app_self {
+    address 10.2.1.12/24
+    allow-service none
+    traffic-group traffic-group-local-only
+    vlan app
+}
+net self app_float {
+    address 10.2.1.10/24
+    floating enabled
+    traffic-group traffic-group-1
+    vlan app
+}
+net self ha_self {
+    address 192.168.255.2/30
+    traffic-group traffic-group-local-only
+    vlan ha
+}
+ltm pool web_pool {
+    load-balancing-mode round-robin
+    members {
+        10.2.0.21:80 {
+            address 10.2.0.21
+        }
+        10.2.0.22:80 {
+            address 10.2.0.22
+        }
+        10.2.0.23:80 {
+            address 10.2.0.23
+        }
+        10.2.0.24:80 {
+            address 10.2.0.24
+        }
+        10.2.0.25:80 {
+            address 10.2.0.25
+        }
+        10.2.0.26:80 {
+            address 10.2.0.26
+        }
+    }
+    monitor http
+}
+ltm pool api_pool {
+    load-balancing-mode least-connections-member
+    members {
+        10.2.1.21:8080 {
+            address 10.2.1.21
+        }
+        10.2.1.22:8080 {
+            address 10.2.1.22
+        }
+        10.2.1.23:8080 {
+            address 10.2.1.23
+        }
+        10.2.1.24:8080 {
+            address 10.2.1.24
+        }
+    }
+    monitor tcp
+}
+ltm virtual vs_www_https {
+    destination 10.1.10.100:443
+    ip-protocol tcp
+    mask 255.255.255.255
+    pool web_pool
+    profiles {
+        http { }
+        tcp { }
+    }
+    source-address-translation {
+        type automap
+    }
+}
+ltm virtual vs_api_https {
+    destination 10.1.10.101:443
+    ip-protocol tcp
+    mask 255.255.255.255
+    pool api_pool
+    profiles {
+        http { }
+        tcp { }
+    }
+    source-address-translation {
+        type automap
+    }
+}
+ltm virtual vs_app_internal {
+    destination 10.2.0.200:8080
+    ip-protocol tcp
+    mask 255.255.255.255
+    pool api_pool
+    profiles {
+        http { }
+        tcp { }
+    }
+    source-address-translation {
+        type automap
+    }
+}
