@@ -1,0 +1,211 @@
+<title>awsdiagram</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__RF_CSS__*/
+</style>
+<style>
+/* 見出し: h1 は題、h2 は左右の欄の節と詳細の対象、h3 は詳細の中の節（DS-NAV-015）。
+   画面: 上に題・検索・書き出し、左に表示（VPC の開閉・点線）と凡例（線・枠）、中央に図（React Flow）、右に詳細。狭い画面では縦に積む。
+   左の欄は作業ごとに節を分け（DS-NAV-004）、節の間を節の中より広く空ける（DS-LAYOUT-001）。
+   図の中は AWS の図の決まりに合わせる: アイコンは公式、ラベルは Arial 12（DS-TYPE-013）、グループの色はツールキットのプリセット、
+   線は実線 2 種と点線 1 種（DS-CHART-016）。グループの破線（リージョン・AZ）と線の点線は間隔を変えて見分ける（DS-LAYOUT-016） */
+:root {
+  --bg: #e8eced; --surface: #ffffff; --raised: #f6f8f8; --fg: #13202a; --muted: #566874; --line: #d2dadf; --line-strong: #a9b6be;
+  --canvas: #f2f5f6; --dots: #c9d3d8; --accent: #0f766e; --accent-soft: #d5ecea; --accent-fg: #ffffff;
+  --b-account: #232f3e; --b-region: #00a4a6; --b-vpc: #8c4fff; --b-az: #147eba; --b-pub: #7aa116; --b-pub-bg: #f2f6e8; --b-priv: #00a4a6; --b-priv-bg: #e6f6f7; --b-onprem: #7d8998;
+  --e-flow: #232f3e; --e-attach: #7d8998; --e-overlay: #c2410c; --label: #232f3e;
+  --sans: "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b1114; --surface: #121b20; --raised: #17222a; --fg: #e1e9ed; --muted: #8d9fab; --line: #24323b; --line-strong: #3a4a55;
+  --canvas: #0d1418; --dots: #22303a; --accent: #2dd4bf; --accent-soft: #0f2e2b; --accent-fg: #052522;
+  --b-account: #b9c7d0; --b-region: #1fb5b7; --b-vpc: #a37bff; --b-az: #4fa3dc; --b-pub: #8cb52a; --b-pub-bg: #151f0d; --b-priv: #1fb5b7; --b-priv-bg: #0b2224; --b-onprem: #8d9aab;
+  --e-flow: #e1e9ed; --e-attach: #8d9aab; --e-overlay: #fb923c; --label: #e1e9ed; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0b1114; --surface: #121b20; --raised: #17222a; --fg: #e1e9ed; --muted: #8d9fab; --line: #24323b; --line-strong: #3a4a55;
+  --canvas: #0d1418; --dots: #22303a; --accent: #2dd4bf; --accent-soft: #0f2e2b; --accent-fg: #052522;
+  --b-account: #b9c7d0; --b-region: #1fb5b7; --b-vpc: #a37bff; --b-az: #4fa3dc; --b-pub: #8cb52a; --b-pub-bg: #151f0d; --b-priv: #1fb5b7; --b-priv-bg: #0b2224; --b-onprem: #8d9aab;
+  --e-flow: #e1e9ed; --e-attach: #8d9aab; --e-overlay: #fb923c; --label: #e1e9ed; color-scheme: dark }
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 13px; }
+.mono { font-family: var(--mono); }
+.small { font-size: 11.5px; }
+.muted { color: var(--muted); }
+.fatal { margin: 24px; padding: 12px 14px; border: 1px solid #b42318; border-radius: 8px; background: var(--surface); }
+.app { height: 100%; box-sizing: border-box; display: grid; grid-template-columns: 236px minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.brand { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+.brand .sub { font-weight: 400; color: var(--muted); }
+.brand .logo { display: grid; place-items: center; width: 34px; height: 28px; border-radius: 7px; background: #232f3e; color: #ff9900; font-size: 12px; font-weight: 700; }
+.lbl { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+input[type="search"] { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; }
+.search { position: relative; margin-left: auto; min-width: 0; flex: 0 1 380px; display: flex; align-items: center; gap: 6px; }
+.search input { flex: 1; min-width: 0; box-sizing: border-box; }
+.results { position: absolute; z-index: 30; right: 0; left: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .15); }
+.results button { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; font: inherit; color: var(--fg); background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.results button:hover, .results button:focus-visible { background: var(--accent-soft); }
+.rk { font-size: 10.5px; color: var(--muted); min-width: 96px; }
+
+aside { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+aside section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+aside section > h2 { margin: 0 0 4px; font-size: 11px; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+.hint { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+.ck { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+.btns { display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; gap: 6px; }
+section > .btn + .btn { margin-top: 6px; }
+.btn { display: block; box-sizing: border-box; font: inherit; font-size: 12.5px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--fg); padding: 6px 10px; border-radius: 7px; cursor: pointer; text-align: left; text-decoration: none; }
+.btn:hover { border-color: var(--accent); }
+.btn.sm { flex: 1; }
+.btn.tiny { flex: none; font-size: 11.5px; padding: 3px 8px; min-height: 24px; text-align: center; }
+.btn.export { flex: none; font-weight: 500; }
+.vpcs { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.vpcs li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vpcs .lnk { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend .fr { flex: none; border: 1px solid var(--bc); background: var(--bb, transparent); box-sizing: border-box; display: inline-flex; align-items: flex-start; width: 44px; height: 26px; border-radius: 0; }
+.legend .fr img { display: block; }
+:is(.btn, .chip, .tg, .results button, input, .pickable, .lnk, .endbtn, .bh):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.canvas { position: relative; min-height: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--canvas); }
+.canvas .react-flow { --xy-background-pattern-dots-color-default: var(--dots); background: var(--canvas); }
+.canvas .react-flow__controls { box-shadow: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.canvas .react-flow__controls-button { background: var(--surface); color: var(--fg); border-bottom-color: var(--line); }
+.canvas .react-flow__controls-button svg { fill: var(--fg); }
+.react-flow__attribution { background: transparent; } .react-flow__attribution a { color: var(--muted); }
+.react-flow__handle { opacity: 0; pointer-events: none; width: 6px; height: 6px; min-width: 0; min-height: 0; border: 0; }
+.react-flow__node-card, .react-flow__node-bar, .react-flow__node-box { padding: 0; border: 0; background: none; border-radius: 0; box-shadow: none; }
+
+/* 資源: 公式のアイコンと、その下の 2 行のラベル（DS-TYPE-014）。帯は白い札（実線。グループの破線と分ける） */
+.res { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: opacity .15s;
+  font-family: Arial, Helvetica, var(--sans); font-size: 12px; line-height: 1.25; text-align: center; color: var(--label); }
+.res .icon { flex: none; display: block; width: 48px; height: 48px; border-radius: 4px; }
+.res .t { margin-top: 4px; max-width: 100%; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 2 行目（種類と IP など）は 2 行まで。空白と約物でだけ折り返し、語や IP の途中で切らない（DS-TYPE-014） */
+.res .s { max-width: 100%; font-size: 11px; color: var(--muted); word-break: keep-all; overflow-wrap: normal;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.res.bar { padding-top: 10px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; }
+.res.bar .t, .res.bar .s { white-space: normal; padding: 0 8px; }
+.res:hover .icon { box-shadow: 0 0 0 2px var(--line-strong); }
+.res.bar:hover { border-color: var(--accent); }
+.res.dim { opacity: .25; }
+/* 集約した資源: アイコンを重ねた札の形で、1 つでないことを見せる（名前の「× n」と合わせて形でも分ける。DS-COLOR-002） */
+.res.agg .icon { box-shadow: 4px 4px 0 -1px var(--surface), 4px 4px 0 0 var(--line-strong), 8px 8px 0 -1px var(--surface), 8px 8px 0 0 var(--line-strong); }
+.top select { font: inherit; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--fg); }
+.members { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow: auto; }
+.res.hl .icon { box-shadow: 0 0 0 3px var(--accent-soft); }
+.res.sel .icon { box-shadow: 0 0 0 3px var(--accent); }
+.res.bar.sel { box-shadow: 0 0 0 3px var(--accent); }
+
+/* グループ: 左上に 32px のグループのアイコン（拡大縮小しない。DS-LAYOUT-022）と見出し */
+.box { box-sizing: border-box; height: 100%; border: 1px solid var(--bc, var(--line-strong)); background: var(--bb, transparent); font-family: Arial, Helvetica, var(--sans); }
+.box .bh { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 8px); padding: 0 10px 0 0; min-height: 32px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.box .bh:hover .bt { text-decoration: underline; }
+.box .gi { flex: none; display: block; width: 32px; height: 32px; }
+.box .bt { font-weight: 700; font-size: 12px; color: var(--bc); }
+.box .bs { font-size: 11px; color: var(--muted); }
+:is(.box, .fr).k-account { --bc: var(--b-account); }
+:is(.box, .fr).k-shared { --bc: var(--b-account); border-style: dashed; }
+:is(.box, .fr).k-region { --bc: var(--b-region); border-style: dashed; }
+:is(.box, .fr).k-vpc { --bc: var(--b-vpc); }
+:is(.box, .fr).k-az { --bc: var(--b-az); border-style: dashed; }
+.box.k-az .bh { padding-left: 10px; min-height: 26px; }
+:is(.box, .fr).k-subnet-private { --bc: var(--b-priv); --bb: var(--b-priv-bg); }
+:is(.box, .fr).k-subnet-public { --bc: var(--b-pub); --bb: var(--b-pub-bg); }
+:is(.box, .fr).k-onprem { --bc: var(--b-onprem); }
+.box.closed { pointer-events: auto; cursor: pointer; background: var(--surface); }
+.box .closedbody { padding: 4px 10px; font-size: 11.5px; color: var(--muted); }
+.box.sel { box-shadow: 0 0 0 3px var(--accent); }
+.box .tg { font: inherit; font-size: 12px; font-weight: 600; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 2px 12px; min-height: 24px; cursor: pointer; }
+/* 閉じた VPC の「詳細」: 押せることが一目で分かるよう、アクセントの色で塗る（白い文字は 5.47:1、暗い配色は 9 以上。WCAG 2.2 SC 1.4.3） */
+:is(.box .tg, .btn.tiny).go { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+:is(.box .tg, .btn.tiny).go:hover { filter: brightness(1.08); }
+.react-flow__edge.dim { opacity: .12; }
+.react-flow__edge:hover .react-flow__edge-path { stroke-width: 3px; }
+/* 線の札: core が線の脇の空いた所に置く（大きさも core の見積もり）。選んだ線より上に重ねる */
+.react-flow__edgelabel-renderer { z-index: 30; }
+.elabel { position: absolute; left: 0; top: 0; box-sizing: border-box; pointer-events: none; font: 11px/15px Arial, Helvetica, var(--sans); color: var(--fg);
+  background: var(--surface); border: 1px solid var(--line-strong); padding: 1px 0; border-radius: 4px; white-space: nowrap; text-align: center; }
+.legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.sw-line { flex: none; vertical-align: middle; }
+.sw-line line, .sw-line path { stroke: var(--e-attach); }
+.sw-line.l-flow line, .sw-line.l-flow path { stroke: var(--e-flow); }
+.sw-line.l-overlay line, .sw-line.l-overlay path { stroke: var(--e-overlay); }
+aside section h3.sub { margin: 14px 0 6px; font-size: 11px; color: var(--muted); font-weight: 500; }
+
+.insp h2 { margin: 0 0 6px; font-size: 15px; color: var(--fg); letter-spacing: 0; }
+.insp h3 { margin: 14px 0 6px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.kv, .rels { width: 100%; border-collapse: collapse; font-size: 12px; }
+.kv th, .kv td, .rels th, .rels td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.kv th[scope="row"] { color: var(--muted); font-weight: 400; width: 38%; }
+.rels thead th, .kv thead th { color: var(--muted); font-weight: 500; font-size: 11px; }
+.rels td:first-child, .rels th:first-child { white-space: nowrap; }
+.relg h4 { margin: 10px 0 2px; font-size: 12px; font-weight: 600; color: var(--fg); }
+.relg .rels td:first-child { white-space: normal; min-width: 7em; }
+.rtb .small { margin: 2px 0 4px; }
+.pickable { cursor: pointer; } .pickable:hover { background: var(--accent-soft); }
+.insp .btn { margin-top: 8px; }
+.howto { margin: 0; padding-left: 18px; line-height: 1.7; }
+.ehead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.ehead img { flex: none; border-radius: 4px; }
+.ehead h2 { margin: 0; }
+.kids { list-style: none; margin: 0; padding: 0; }
+.lnk { font: inherit; color: var(--fg); background: none; border: 0; padding: 3px 0; cursor: pointer; text-align: left; }
+.lnk:hover { color: var(--accent); text-decoration: underline; }
+.end { margin-top: 6px; }
+.endbtn { display: block; width: 100%; font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; cursor: pointer; text-align: left; }
+.endbtn:hover { border-color: var(--accent); }
+.endbtn .ehead { margin: 0; }
+.endbtn h2 { font-size: 13px; }
+.dlg { width: min(760px, 92vw); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); }
+.dlg::backdrop { background: rgb(0 0 0 / .4); }
+.dlg h2 { margin: 0 0 6px; font-size: 15px; }
+.dlg textarea { width: 100%; box-sizing: border-box; margin: 10px 0; font-family: var(--mono); font-size: 11px; color: var(--fg); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+
+@media (max-width: 900px) {
+  .app { display: flex; flex-direction: column; height: auto; }
+  .canvas { height: 68vh; }
+  .left { order: 3; } .right { order: 4; }
+  .search { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .res { transition: none; } }
+</style>
+<div id="root"></div>
+<!-- ライブラリは build.py が poc/node_modules（package-lock.json で版を固定）から埋め込む。図は社外と通信しない -->
+<script>/*__VENDOR_REACT__*/</script>
+<script>/*__VENDOR_REACT_DOM__*/</script>
+<script>
+/* React Flow の UMD は react/jsx-runtime を大域の jsxRuntime として読む。React 18 の UMD には無いので createElement で代わりを置く */
+window.jsxRuntime = (function () {
+  const jsx = (type, props, key) => React.createElement(type, key === undefined ? props : Object.assign({}, props, { key }));
+  return { Fragment: React.Fragment, jsx, jsxs: jsx };
+})();
+</script>
+<script>/*__VENDOR_XYFLOW__*/</script>
+<script>/*__VENDOR_HTM__*/</script>
+<script id="sample">
+/*__SAMPLE__*/
+</script>
+<script id="sample-large">
+/*__SAMPLE_LARGE__*/
+</script>
+<script id="sample-serverless">
+/*__SAMPLE_SERVERLESS__*/
+</script>
+<script id="sample-multi">
+/*__SAMPLE_MULTI__*/
+</script>
+<script id="sample-vpcshare">
+/*__SAMPLE_VPCSHARE__*/
+</script>
+<script id="icons">
+/*__ICONS__*/
+</script>
+<script id="core">
+/*__CORE__*/
+</script>
+<script id="ui">
+/*__UI__*/
+</script>
