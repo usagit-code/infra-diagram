@@ -1,0 +1,4 @@
+Local Interface    Parent Interface    Chassis Id          Port info          System Name
+xe-0/0/0           -                   00:50:56:00:00:01   xe-0/0/0           site1-fw-01
+xe-0/0/1           -                   00:50:56:00:00:01   xe-0/0/0           site1-fw-02
+xe-0/0/2           -                   00:50:56:00:00:01   xe-0/0/2           site1-edge-02
